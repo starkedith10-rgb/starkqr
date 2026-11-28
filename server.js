@@ -40,7 +40,7 @@ app.use((req, res, next) => {
 });
 
 app.get("/", (_req, res) => {
-  res.json({ success: true, service: "STARK QR Telegram API" });
+  res.json({ success: true, service: "R&R Team Telegram API" });
 });
 
 function escapeXml(value) {
@@ -71,94 +71,90 @@ function normalizeItems(items) {
 function buildReportSvg(report) {
   const modules = Array.isArray(report.modules) ? report.modules.slice(0, 3) : [];
   const totals = report.totals || {};
+  const todayOperators = normalizeItems(report.todayOperators);
   const overall = safeCount(totals.overall);
   const period = String(report.period || "Hourly report").slice(0, 80);
-
   const width = 1200;
-  const moduleHeight = 310;
-  const height = 400 + Math.max(1, modules.length) * moduleHeight;
-
+  const moduleHeight = 220;
+  const dailyY = 350 + Math.max(1, modules.length) * moduleHeight + 18;
+  const shownDaily = todayOperators.slice(0, 12);
+  const dailyHeight = 112 + Math.max(1, Math.ceil(shownDaily.length / 2)) * 36;
+  const height = dailyY + dailyHeight + 48;
   const totalCards = [
     { label: "W2R SCANS", value: safeCount(totals.W2R) },
     { label: "R2W SCANS", value: safeCount(totals.R2W) },
     { label: "SRN SCANS", value: safeCount(totals.SRN) },
-    { label: "TOTAL SCANS", value: overall }
+    { label: "THIS HOUR", value: overall }
   ];
-
-  let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+  let svg = \`<svg xmlns="http://www.w3.org/2000/svg" width="\${width}" height="\${height}" viewBox="0 0 \${width} \${height}">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#07111f"/>
-      <stop offset="1" stop-color="#132b48"/>
-    </linearGradient>
-    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#27a7ff"/>
-      <stop offset="1" stop-color="#54dfc2"/>
-    </linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#07111f"/><stop offset="1" stop-color="#132b48"/></linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#27a7ff"/><stop offset="1" stop-color="#54dfc2"/></linearGradient>
   </defs>
-  <rect width="1200" height="${height}" fill="#f3f6fb"/>
-  <rect x="0" y="0" width="1200" height="190" rx="0" fill="url(#bg)"/>
-  <text x="54" y="66" fill="#ffffff" font-family="Arial,sans-serif" font-size="34" font-weight="700">STARK QR</text>
+  <rect width="1200" height="\${height}" fill="#f3f6fb"/>
+  <rect x="0" y="0" width="1200" height="190" fill="url(#bg)"/>
+  <text x="54" y="66" fill="#ffffff" font-family="Arial,sans-serif" font-size="34" font-weight="700">R&R Team</text>
   <text x="54" y="111" fill="#dbeafe" font-family="Arial,sans-serif" font-size="27" font-weight="700">HOURLY PERFORMANCE</text>
-  <text x="54" y="151" fill="#a9c1dc" font-family="Arial,sans-serif" font-size="19">${escapeXml(period)}</text>
+  <text x="54" y="151" fill="#a9c1dc" font-family="Arial,sans-serif" font-size="19">\${escapeXml(period)}</text>
   <rect x="920" y="48" width="220" height="94" rx="18" fill="#ffffff" opacity="0.10"/>
-  <text x="1030" y="82" text-anchor="middle" fill="#b9d4ef" font-family="Arial,sans-serif" font-size="15">OVERALL SCANNED</text>
-  <text x="1030" y="125" text-anchor="middle" fill="#ffffff" font-family="Arial,sans-serif" font-size="36" font-weight="700">${overall}</text>`;
-
+  <text x="1030" y="82" text-anchor="middle" fill="#b9d4ef" font-family="Arial,sans-serif" font-size="15">THIS HOUR TOTAL</text>
+  <text x="1030" y="125" text-anchor="middle" fill="#ffffff" font-family="Arial,sans-serif" font-size="36" font-weight="700">\${overall}</text>\`;
   totalCards.forEach((card, index) => {
     const x = 54 + index * 280;
-    svg += `
-      <rect x="${x}" y="214" width="252" height="104" rx="16" fill="#ffffff" stroke="#e1e8f0"/>
-      <text x="${x + 22}" y="251" fill="#6b7c93" font-family="Arial,sans-serif" font-size="15" font-weight="700">${card.label}</text>
-      <text x="${x + 22}" y="295" fill="#10243d" font-family="Arial,sans-serif" font-size="34" font-weight="700">${card.value}</text>`;
+    svg += \`
+      <rect x="\${x}" y="214" width="252" height="104" rx="16" fill="#ffffff" stroke="#e1e8f0"/>
+      <text x="\${x + 22}" y="251" fill="#6b7c93" font-family="Arial,sans-serif" font-size="15" font-weight="700">\${card.label}</text>
+      <text x="\${x + 22}" y="295" fill="#10243d" font-family="Arial,sans-serif" font-size="34" font-weight="700">\${card.value}</text>\`;
   });
-
   modules.forEach((module, index) => {
-    const y = 345 + index * moduleHeight;
-    const teams = normalizeItems(module.teams);
+    const y = 350 + index * moduleHeight;
     const operators = normalizeItems(module.operators);
     const moduleTotal = safeCount(module.total);
-    const maxTeam = Math.max(1, ...teams.map((item) => item.scanned));
-    const maxOperator = Math.max(1, ...operators.map((item) => item.scanned));
-
-    svg += `
-      <rect x="54" y="${y}" width="1092" height="286" rx="18" fill="#ffffff" stroke="#dfe7f0"/>
-      <rect x="54" y="${y}" width="1092" height="58" rx="18" fill="#eaf2fb"/>
-      <path d="M54 ${y + 40} H1146 V${y + 58} H54 Z" fill="#eaf2fb"/>
-      <text x="82" y="${y + 38}" fill="#10243d" font-family="Arial,sans-serif" font-size="23" font-weight="700">${escapeXml(module.name || "MODULE")}</text>
-      <text x="1110" y="${y + 38}" text-anchor="end" fill="#1477bd" font-family="Arial,sans-serif" font-size="21" font-weight="700">${moduleTotal} SCANS</text>
-      <text x="82" y="${y + 94}" fill="#6b7c93" font-family="Arial,sans-serif" font-size="16" font-weight="700">TEAM PERFORMANCE</text>
-      <text x="620" y="${y + 94}" fill="#6b7c93" font-family="Arial,sans-serif" font-size="16" font-weight="700">OPERATOR PERFORMANCE</text>`;
-
-    const drawColumn = (items, x, max, labelWidth, barWidth, columnY) => {
-      let markup = "";
-      const shown = items.slice(0, 5);
-      if (!shown.length) {
-        markup += `<text x="${x}" y="${columnY + 22}" fill="#91a0b2" font-family="Arial,sans-serif" font-size="17">No scans recorded</text>`;
-      }
+    const shown = operators.slice(0, 5);
+    svg += \`
+      <rect x="54" y="\${y}" width="1092" height="202" rx="18" fill="#ffffff" stroke="#dfe7f0"/>
+      <rect x="54" y="\${y}" width="1092" height="58" rx="18" fill="#eaf2fb"/>
+      <path d="M54 \${y + 40} H1146 V\${y + 58} H54 Z" fill="#eaf2fb"/>
+      <text x="82" y="\${y + 38}" fill="#10243d" font-family="Arial,sans-serif" font-size="23" font-weight="700">\${escapeXml(module.name || "MODULE")}</text>
+      <text x="1110" y="\${y + 38}" text-anchor="end" fill="#1477bd" font-family="Arial,sans-serif" font-size="21" font-weight="700">\${moduleTotal} SCANS THIS HOUR</text>
+      <text x="82" y="\${y + 88}" fill="#6b7c93" font-family="Arial,sans-serif" font-size="15" font-weight="700">HOURLY OPERATOR PERFORMANCE</text>\`;
+    if (!shown.length) {
+      svg += \`<text x="82" y="\${y + 133}" fill="#91a0b2" font-family="Arial,sans-serif" font-size="17">No scans recorded</text>\`;
+    } else {
       shown.forEach((item, rowIndex) => {
-        const rowY = columnY + rowIndex * 34;
-        const bar = Math.max(5, Math.round((item.scanned / max) * barWidth));
-        markup += `
-          <text x="${x}" y="${rowY + 18}" fill="#33465d" font-family="Arial,sans-serif" font-size="16">${escapeXml(item.name.slice(0, 25))}</text>
-          <rect x="${x + labelWidth}" y="${rowY + 5}" width="${barWidth}" height="15" rx="7" fill="#edf2f7"/>
-          <rect x="${x + labelWidth}" y="${rowY + 5}" width="${bar}" height="15" rx="7" fill="url(#accent)"/>
-          <text x="${x + labelWidth + barWidth + 12}" y="${rowY + 18}" fill="#10243d" font-family="Arial,sans-serif" font-size="16" font-weight="700">${item.scanned}</text>`;
+        const x = 82 + rowIndex * 205;
+        svg += \`
+          <text x="\${x}" y="\${y + 132}" fill="#33465d" font-family="Arial,sans-serif" font-size="15">\${escapeXml(item.name.slice(0, 18))}</text>
+          <text x="\${x}" y="\${y + 169}" fill="#10243d" font-family="Arial,sans-serif" font-size="26" font-weight="700">\${item.scanned}</text>\`;
       });
-      if (items.length > 5) {
-        markup += `<text x="${x}" y="${columnY + 164}" fill="#8291a4" font-family="Arial,sans-serif" font-size="13">+${items.length - 5} more</text>`;
-      }
-      return markup;
-    };
-
-    svg += drawColumn(teams, 82, maxTeam, 190, 220, y + 112);
-    svg += drawColumn(operators, 620, maxOperator, 190, 220, y + 112);
+    }
   });
-
-  svg += `
-    <text x="600" y="${height - 20}" text-anchor="middle" fill="#8392a5" font-family="Arial,sans-serif" font-size="13">STARK QR • Automated hourly report</text>
-  </svg>`;
-
+  svg += \`
+    <rect x="54" y="\${dailyY}" width="1092" height="\${dailyHeight}" rx="18" fill="#ffffff" stroke="#dfe7f0"/>
+    <rect x="54" y="\${dailyY}" width="1092" height="70" rx="18" fill="#eaf2fb"/>
+    <path d="M54 \${dailyY + 48} H1146 V\${dailyY + 70} H54 Z" fill="#eaf2fb"/>
+    <text x="82" y="\${dailyY + 31}" fill="#10243d" font-family="Arial,sans-serif" font-size="22" font-weight="700">TODAY'S OVERALL OPERATOR PERFORMANCE</text>
+    <text x="82" y="\${dailyY + 55}" fill="#6b7c93" font-family="Arial,sans-serif" font-size="14">COMBINED W2R + R2W + SRN • FROM START OF DAY TO REPORT TIME</text>\`;
+  if (!shownDaily.length) {
+    svg += \`<text x="82" y="\${dailyY + 112}" fill="#91a0b2" font-family="Arial,sans-serif" font-size="17">No scans recorded today</text>\`;
+  } else {
+    shownDaily.forEach((item, index) => {
+      const column = Math.floor(index / 6);
+      const row = index % 6;
+      const x = column === 0 ? 82 : 620;
+      const y = dailyY + 102 + row * 36;
+      svg += \`
+        <text x="\${x}" y="\${y}" fill="#8291a4" font-family="Arial,sans-serif" font-size="14">\${index + 1}.</text>
+        <text x="\${x + 34}" y="\${y}" fill="#33465d" font-family="Arial,sans-serif" font-size="16">\${escapeXml(item.name.slice(0, 34))}</text>
+        <text x="\${x + 500}" y="\${y}" text-anchor="end" fill="#10243d" font-family="Arial,sans-serif" font-size="17" font-weight="700">\${item.scanned}</text>\`;
+    });
+    if (todayOperators.length > 12) {
+      svg += \`<text x="620" y="\${dailyY + dailyHeight - 12}" fill="#8291a4" font-family="Arial,sans-serif" font-size="13">+\${todayOperators.length - 12} more operators</text>\`;
+    }
+  }
+  svg += \`
+    <text x="600" y="\${height - 16}" text-anchor="middle" fill="#8392a5" font-family="Arial,sans-serif" font-size="13">R&R Team • Automated hourly report</text>
+  </svg>\`;
   return svg;
 }
 
@@ -180,18 +176,18 @@ app.post("/api/hourly-report", async (req, res) => {
     }
 
     const report = req.body || {};
-    if (!report.period || !report.totals || !Array.isArray(report.modules)) {
+    if (!report.period || !report.totals || !Array.isArray(report.modules) || !Array.isArray(report.todayOperators)) {
       return res.status(400).json({ success: false, error: "Invalid hourly report payload" });
     }
 
     const svg = buildReportSvg(report);
     const png = await sharp(Buffer.from(svg)).png().toBuffer();
-    const caption = `STARK QR • Hourly performance\n${String(report.period).slice(0, 100)}\nTotal scanned: ${safeCount(report.totals.overall)}`;
+    const caption = `R&R Team • Hourly performance\n${String(report.period).slice(0, 100)}\nTotal scanned: ${safeCount(report.totals.overall)}`;
 
     const form = new FormData();
     form.append("chat_id", CHAT_ID);
     form.append("caption", caption.slice(0, 1000));
-    form.append("photo", new Blob([png], { type: "image/png" }), "starkqr-hourly-performance.png");
+    form.append("photo", new Blob([png], { type: "image/png" }), "rr-team-hourly-performance.png");
 
     const telegramResponse = await fetch(
       `https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`,
@@ -260,5 +256,5 @@ app.post("/api/log", async (req, res) => {
 });
 
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(`STARK QR Telegram API listening on port ${PORT}`);
+  console.log(`R&R Team Telegram API listening on port ${PORT}`);
 });
