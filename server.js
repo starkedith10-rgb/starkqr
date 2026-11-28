@@ -76,7 +76,7 @@ function buildReportSvg(report) {
 
   const width = 1200;
   const moduleHeight = 310;
-  const height = 250 + Math.max(1, modules.length) * moduleHeight + 50;
+  const height = 400 + Math.max(1, modules.length) * moduleHeight;
 
   const totalCards = [
     { label: "W2R SCANS", value: safeCount(totals.W2R) },
@@ -146,7 +146,7 @@ function buildReportSvg(report) {
           <text x="${x + labelWidth + barWidth + 12}" y="${rowY + 18}" fill="#10243d" font-family="Arial,sans-serif" font-size="16" font-weight="700">${item.scanned}</text>`;
       });
       if (items.length > 5) {
-        markup += `<text x="${x}" y="${columnY + 192}" fill="#8291a4" font-family="Arial,sans-serif" font-size="13">+${items.length - 5} more</text>`;
+        markup += `<text x="${x}" y="${columnY + 164}" fill="#8291a4" font-family="Arial,sans-serif" font-size="13">+${items.length - 5} more</text>`;
       }
       return markup;
     };
