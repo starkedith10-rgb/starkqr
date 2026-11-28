@@ -40,7 +40,7 @@ app.use((req, res, next) => {
 });
 
 app.get("/", (_req, res) => {
-  res.json({ success: true, service: "STARK QR Telegram API" });
+  res.json({ success: true, service: "R&R Team Telegram API" });
 });
 
 function escapeXml(value) {
@@ -93,7 +93,7 @@ function buildReportSvg(report) {
   </defs>
   <rect width="1200" height="\${height}" fill="#f3f6fb"/>
   <rect x="0" y="0" width="1200" height="190" fill="url(#bg)"/>
-  <text x="54" y="66" fill="#ffffff" font-family="Arial,sans-serif" font-size="34" font-weight="700">STARK QR</text>
+  <text x="54" y="66" fill="#ffffff" font-family="Arial,sans-serif" font-size="34" font-weight="700">R&R Team</text>
   <text x="54" y="111" fill="#dbeafe" font-family="Arial,sans-serif" font-size="27" font-weight="700">HOURLY PERFORMANCE</text>
   <text x="54" y="151" fill="#a9c1dc" font-family="Arial,sans-serif" font-size="19">\${escapeXml(period)}</text>
   <rect x="920" y="48" width="220" height="94" rx="18" fill="#ffffff" opacity="0.10"/>
@@ -153,7 +153,7 @@ function buildReportSvg(report) {
     }
   }
   svg += \`
-    <text x="600" y="\${height - 16}" text-anchor="middle" fill="#8392a5" font-family="Arial,sans-serif" font-size="13">STARK QR • Automated hourly report</text>
+    <text x="600" y="\${height - 16}" text-anchor="middle" fill="#8392a5" font-family="Arial,sans-serif" font-size="13">R&R Team • Automated hourly report</text>
   </svg>\`;
   return svg;
 }
@@ -182,12 +182,12 @@ app.post("/api/hourly-report", async (req, res) => {
 
     const svg = buildReportSvg(report);
     const png = await sharp(Buffer.from(svg)).png().toBuffer();
-    const caption = `STARK QR • Hourly performance\n${String(report.period).slice(0, 100)}\nTotal scanned: ${safeCount(report.totals.overall)}`;
+    const caption = `R&R Team • Hourly performance\n${String(report.period).slice(0, 100)}\nTotal scanned: ${safeCount(report.totals.overall)}`;
 
     const form = new FormData();
     form.append("chat_id", CHAT_ID);
     form.append("caption", caption.slice(0, 1000));
-    form.append("photo", new Blob([png], { type: "image/png" }), "starkqr-hourly-performance.png");
+    form.append("photo", new Blob([png], { type: "image/png" }), "rr-team-hourly-performance.png");
 
     const telegramResponse = await fetch(
       `https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`,
@@ -256,5 +256,5 @@ app.post("/api/log", async (req, res) => {
 });
 
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(`STARK QR Telegram API listening on port ${PORT}`);
+  console.log(`R&R Team Telegram API listening on port ${PORT}`);
 });
