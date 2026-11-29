@@ -397,7 +397,7 @@ function monitoringAdminChatId() {
 async function sendMonitorAlert(message) {
   if (!BOT_TOKEN || !monitoringAdminChatId()) return;
   try {
-    await sendTelegramText(monitoringAdminChatId(), "🚨 R&R TEAM MONITORING ALERT\\n" + message);
+    await sendTelegramText(monitoringAdminChatId(), "🚨 R&R TEAM MONITORING ALERT\n" + message);
   } catch (error) {
     console.error("Monitoring alert delivery failed:", error.message);
   }
@@ -447,20 +447,20 @@ async function recordMonitoringEvent(event) {
     current.module = moduleName;
     monitorState.operators.set(operator, current);
     if (previous.length === MONITOR_ERROR_THRESHOLD) {
-      await sendMonitorAlert("Repeated scanner errors detected.\\nOperator: " + operator +
-        "\\nModule: " + moduleName + "\\nErrors: " + previous.length + " within " +
+      await sendMonitorAlert("Repeated scanner errors detected.\nOperator: " + operator +
+        "\nModule: " + moduleName + "\nErrors: " + previous.length + " within " +
         MONITOR_ERROR_WINDOW_MINUTES + " minutes" +
-        (event.message ? "\\nLast error: " + String(event.message).slice(0, 250) : ""));
+        (event.message ? "\nLast error: " + String(event.message).slice(0, 250) : ""));
     }
     return { accepted: true, type: "scan_error", errorCount: previous.length };
   }
 
   if (["lr_completed", "lr_complete", "completed_lr"].includes(type)) {
-    await sendMonitorAlert("LR COMPLETED\\nLR Number: " +
+    await sendMonitorAlert("LR COMPLETED\nLR Number: " +
       String(event.lr || event.lrNumber || "Unknown").slice(0, 80) +
-      "\\nModule: " + moduleName +
-      (event.item ? "\\nItem: " + String(event.item).slice(0, 60) : "") +
-      (event.operator ? "\\nReported by: " + operator : ""));
+      "\nModule: " + moduleName +
+      (event.item ? "\nItem: " + String(event.item).slice(0, 60) : "") +
+      (event.operator ? "\nReported by: " + operator : ""));
     return { accepted: true, type: "lr_completed" };
   }
 
@@ -497,13 +497,13 @@ async function runMonitoringChecks() {
       !monitorState.idleAlertSent) {
     monitorState.idleAlertSent = true;
     await sendMonitorAlert("NO SCANNING ACTIVITY for at least " + MONITOR_IDLE_MINUTES +
-      " minutes.\\nLast successful scan: " +
+      " minutes.\nLast successful scan: " +
       new Date(monitorState.lastScanAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }));
   }
 
   const publicUrl = process.env.RENDER_EXTERNAL_URL || "https://starkqr-oq7x.onrender.com";
   try {
-    const response = await fetch(String(publicUrl).replace(/\\/+$/, "") + "/healthz", {
+    const response = await fetch(String(publicUrl).replace(/\/+$/, "") + "/healthz", {
       signal: AbortSignal.timeout(8000),
       headers: { "Cache-Control": "no-cache" }
     });
@@ -722,7 +722,7 @@ async function handleTelegramCommand(message) {
         " • " + item.status + (item.minutesSinceActivity === null ? "" : " (" + item.minutesSinceActivity + " min ago)") +
         (item.errors ? " • Errors: " + item.errors : ""));
     });
-    await sendTelegramText(chatId, lines.join("\\n"));
+    await sendTelegramText(chatId, lines.join("\n"));
     return;
   }
 
@@ -738,14 +738,14 @@ async function handleTelegramCommand(message) {
       "Last successful scan event: " + lastScan,
       "Telemetry endpoint: /api/monitor/event",
       "Render health checks: every 60 seconds while service is running"
-    ].join("\\n"));
+    ].join("\n"));
     return;
   }
 
   if (command === "/health" || command === "/status") {
     await sendTelegramText(chatId, "⏳ Checking Render and all three dashboard connections...");
     const renderUrl = process.env.RENDER_EXTERNAL_URL || "https://starkqr-oq7x.onrender.com";
-    const renderCheck = await fetch(String(renderUrl).replace(/\\/+$/, "") + "/healthz", { signal: AbortSignal.timeout(8000) }).then((response) => {
+    const renderCheck = await fetch(String(renderUrl).replace(/\/+$/, "") + "/healthz", { signal: AbortSignal.timeout(8000) }).then((response) => {
       if (!response.ok) throw new Error("HTTP " + response.status);
       return response.json();
     }).then(() => "ONLINE").catch((error) => "ERROR — " + String(error.message || error).slice(0, 100));
