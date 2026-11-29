@@ -360,6 +360,16 @@ const TELEGRAM_ADMIN_IDS = new Set(
     .split(",").map((value) => value.trim()).filter(Boolean)
 );
 const processedTelegramUpdates = new Set();
+const MONITOR_IDLE_MINUTES = Math.max(1, Number(process.env.MONITOR_IDLE_MINUTES) || 15);
+const MONITOR_ERROR_THRESHOLD = Math.max(2, Number(process.env.MONITOR_ERROR_THRESHOLD) || 3);
+const MONITOR_ERROR_WINDOW_MINUTES = Math.max(1, Number(process.env.MONITOR_ERROR_WINDOW_MINUTES) || 10);
+const monitorState = {
+  operators: new Map(),
+  errors: new Map(),
+  lastScanAt: 0,
+  idleAlertSent: false
+};
+let lastRenderHealthAlertAt = 0;
 
 function formatNumber(value) {
   return safeCount(value).toLocaleString("en-IN");
@@ -377,6 +387,134 @@ async function sendTelegramText(chatId, message) {
   });
   const data = await response.json();
   if (!response.ok || !data.ok) throw new Error(data.description || "Telegram message delivery failed");
+}
+
+
+function monitoringAdminChatId() {
+  return CHAT_ID;
+}
+
+async function sendMonitorAlert(message) {
+  if (!BOT_TOKEN || !monitoringAdminChatId()) return;
+  try {
+    await sendTelegramText(monitoringAdminChatId(), "🚨 R&R TEAM MONITORING ALERT\\n" + message);
+  } catch (error) {
+    console.error("Monitoring alert delivery failed:", error.message);
+  }
+}
+
+function cleanOperator(value) {
+  return String(value || "Unknown").trim().slice(0, 64) || "Unknown";
+}
+
+async function recordMonitoringEvent(event) {
+  const type = String(event.type || event.action || "").toLowerCase().replace(/[ -]/g, "_");
+  const operator = cleanOperator(event.operator || event.user || event.name);
+  const moduleName = String(event.module || "UNKNOWN").toUpperCase().slice(0, 8);
+  const now = Date.now();
+
+  if (type === "login" || type === "user_login" || type === "session_start") {
+    const current = monitorState.operators.get(operator) || { name: operator, loginAt: now, lastSeenAt: now, lastScanAt: 0, scansToday: 0, module: moduleName, errors: 0 };
+    current.loginAt = now;
+    current.lastSeenAt = now;
+    current.module = moduleName;
+    monitorState.operators.set(operator, current);
+    return { accepted: true, type: "login" };
+  }
+
+  if (["scan", "scan_success", "submission_success", "scan_submitted"].includes(type)) {
+    monitorState.lastScanAt = now;
+    monitorState.idleAlertSent = false;
+    const current = monitorState.operators.get(operator) || { name: operator, loginAt: now, lastSeenAt: now, lastScanAt: 0, scansToday: 0, module: moduleName, errors: 0 };
+    current.lastSeenAt = now;
+    current.lastScanAt = now;
+    current.scansToday += Math.max(1, safeCount(event.count) || 1);
+    current.module = moduleName;
+    current.errors = 0;
+    monitorState.operators.set(operator, current);
+    return { accepted: true, type: "scan_success" };
+  }
+
+  if (["scan_error", "submission_error", "error"].includes(type)) {
+    const key = operator.toLowerCase();
+    const cutoff = now - MONITOR_ERROR_WINDOW_MINUTES * 60000;
+    const previous = (monitorState.errors.get(key) || []).filter((time) => time >= cutoff);
+    previous.push(now);
+    monitorState.errors.set(key, previous);
+    const current = monitorState.operators.get(operator) || { name: operator, loginAt: now, lastSeenAt: now, lastScanAt: 0, scansToday: 0, module: moduleName, errors: 0 };
+    current.lastSeenAt = now;
+    current.errors = previous.length;
+    current.module = moduleName;
+    monitorState.operators.set(operator, current);
+    if (previous.length === MONITOR_ERROR_THRESHOLD) {
+      await sendMonitorAlert("Repeated scanner errors detected.\\nOperator: " + operator +
+        "\\nModule: " + moduleName + "\\nErrors: " + previous.length + " within " +
+        MONITOR_ERROR_WINDOW_MINUTES + " minutes" +
+        (event.message ? "\\nLast error: " + String(event.message).slice(0, 250) : ""));
+    }
+    return { accepted: true, type: "scan_error", errorCount: previous.length };
+  }
+
+  if (["lr_completed", "lr_complete", "completed_lr"].includes(type)) {
+    await sendMonitorAlert("LR COMPLETED\\nLR Number: " +
+      String(event.lr || event.lrNumber || "Unknown").slice(0, 80) +
+      "\\nModule: " + moduleName +
+      (event.item ? "\\nItem: " + String(event.item).slice(0, 60) : "") +
+      (event.operator ? "\\nReported by: " + operator : ""));
+    return { accepted: true, type: "lr_completed" };
+  }
+
+  if (type === "heartbeat" || type === "activity") {
+    const current = monitorState.operators.get(operator) || { name: operator, loginAt: now, lastSeenAt: now, lastScanAt: 0, scansToday: 0, module: moduleName, errors: 0 };
+    current.lastSeenAt = now;
+    current.module = moduleName;
+    monitorState.operators.set(operator, current);
+    return { accepted: true, type: "heartbeat" };
+  }
+
+  return { accepted: false, error: "Unsupported monitoring event type" };
+}
+
+function getOperatorActivity() {
+  const now = Date.now();
+  return Array.from(monitorState.operators.values()).map((item) => {
+    const last = item.lastScanAt || item.lastSeenAt || item.loginAt;
+    return {
+      name: item.name,
+      module: item.module,
+      scansToday: item.scansToday,
+      errors: item.errors,
+      status: item.lastScanAt && now - item.lastScanAt <= MONITOR_IDLE_MINUTES * 60000 ? "SCANNING" : "IDLE",
+      minutesSinceActivity: last ? Math.floor((now - last) / 60000) : null
+    };
+  }).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+async function runMonitoringChecks() {
+  const now = Date.now();
+  if (monitorState.lastScanAt &&
+      now - monitorState.lastScanAt >= MONITOR_IDLE_MINUTES * 60000 &&
+      !monitorState.idleAlertSent) {
+    monitorState.idleAlertSent = true;
+    await sendMonitorAlert("NO SCANNING ACTIVITY for at least " + MONITOR_IDLE_MINUTES +
+      " minutes.\\nLast successful scan: " +
+      new Date(monitorState.lastScanAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }));
+  }
+
+  const publicUrl = process.env.RENDER_EXTERNAL_URL || "https://starkqr-oq7x.onrender.com";
+  try {
+    const response = await fetch(String(publicUrl).replace(/\\/+$/, "") + "/healthz", {
+      signal: AbortSignal.timeout(8000),
+      headers: { "Cache-Control": "no-cache" }
+    });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    lastRenderHealthAlertAt = 0;
+  } catch (error) {
+    if (!lastRenderHealthAlertAt || now - lastRenderHealthAlertAt > 10 * 60000) {
+      lastRenderHealthAlertAt = now;
+      await sendMonitorAlert("Render service health check failed: " + String(error.message || error).slice(0, 200));
+    }
+  }
 }
 
 async function getAppsScriptModule(action) {
@@ -489,7 +627,9 @@ async function handleTelegramCommand(message) {
       "/r2w — R2W performance",
       "/srn — SRN performance",
       "/operators — Combined operator ranking today",
-      "/health — Website and dashboard health",
+      "/health — Render and dashboard health",
+      "/activity — Live operator activity and idle status",
+      "/monitor — Monitoring thresholds and last scan status",
       "/help — Show commands"
     ].join("\n"));
     return;
@@ -564,8 +704,51 @@ async function handleTelegramCommand(message) {
     return;
   }
 
+
+  if (command === "/activity") {
+    const operators = getOperatorActivity();
+    const scanning = operators.filter((item) => item.status === "SCANNING");
+    const idle = operators.filter((item) => item.status === "IDLE");
+    const lines = [
+      "R&R TEAM • OPERATOR ACTIVITY",
+      "Active/scanning: " + scanning.length,
+      "Idle/stopped: " + idle.length,
+      ""
+    ];
+    if (!operators.length) lines.push("No operator telemetry received yet.");
+    operators.forEach((item) => {
+      lines.push((item.status === "SCANNING" ? "🟢 " : "⚪ ") + item.name +
+        " • " + item.module + " • Scans tracked: " + formatNumber(item.scansToday) +
+        " • " + item.status + (item.minutesSinceActivity === null ? "" : " (" + item.minutesSinceActivity + " min ago)") +
+        (item.errors ? " • Errors: " + item.errors : ""));
+    });
+    await sendTelegramText(chatId, lines.join("\\n"));
+    return;
+  }
+
+  if (command === "/monitor") {
+    const lastScan = monitorState.lastScanAt
+      ? new Date(monitorState.lastScanAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })
+      : "No scan telemetry received since service start";
+    await sendTelegramText(chatId, [
+      "R&R TEAM • MONITORING STATUS",
+      "No-activity alert threshold: " + MONITOR_IDLE_MINUTES + " minutes",
+      "Repeated-error threshold: " + MONITOR_ERROR_THRESHOLD + " errors / " + MONITOR_ERROR_WINDOW_MINUTES + " minutes",
+      "Tracked operators: " + monitorState.operators.size,
+      "Last successful scan event: " + lastScan,
+      "Telemetry endpoint: /api/monitor/event",
+      "Render health checks: every 60 seconds while service is running"
+    ].join("\\n"));
+    return;
+  }
+
   if (command === "/health" || command === "/status") {
     await sendTelegramText(chatId, "⏳ Checking Render and all three dashboard connections...");
+    const renderUrl = process.env.RENDER_EXTERNAL_URL || "https://starkqr-oq7x.onrender.com";
+    const renderCheck = await fetch(String(renderUrl).replace(/\\/+$/, "") + "/healthz", { signal: AbortSignal.timeout(8000) }).then((response) => {
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      return response.json();
+    }).then(() => "ONLINE").catch((error) => "ERROR — " + String(error.message || error).slice(0, 100));
     const checks = await Promise.allSettled([
       getAppsScriptModule("dashboard"),
       getAppsScriptModule("r2w-dashboard"),
@@ -573,12 +756,12 @@ async function handleTelegramCommand(message) {
     ]);
     const labels = ["W2R dashboard", "R2W dashboard", "SRN dashboard"];
     const lines = checks.map((result, index) =>
-      (result.status === "fulfilled" ? "OK" : "ERROR") + " • " + labels[index]
+      (result.status === "fulfilled" ? "OK" : "ERROR — " + String(result.reason.message || result.reason).slice(0, 120)) + " • " + labels[index]
     );
     const allOk = checks.every((result) => result.status === "fulfilled");
     await sendTelegramText(chatId, [
       "R&R TEAM • SYSTEM HEALTH",
-      "Render API: ONLINE",
+      "Render API: " + renderCheck,
       ...lines,
       "",
       allOk ? "All dashboard connections responded." : "One or more dashboard connections need attention."
@@ -588,6 +771,25 @@ async function handleTelegramCommand(message) {
 
   await sendTelegramText(chatId, "Unknown command. Send /help to see available commands.");
 }
+
+app.get("/healthz", (_req, res) => {
+  res.json({ success: true, service: "R&R Team Telegram API", uptimeSeconds: Math.floor(process.uptime()) });
+});
+
+// Apps Script/scanner telemetry authenticated with the existing REPORT_SECRET.
+app.post("/api/monitor/event", async (req, res) => {
+  if (!isValidReportSecret(req.headers["x-report-secret"])) {
+    return res.status(401).json({ success: false, error: "Unauthorized monitoring event" });
+  }
+  try {
+    const result = await recordMonitoringEvent(req.body || {});
+    if (!result.accepted) return res.status(400).json({ success: false, error: result.error });
+    return res.json({ success: true, ...result });
+  } catch (error) {
+    console.error("Monitoring event error:", error.message);
+    return res.status(500).json({ success: false, error: "Unable to process monitoring event" });
+  }
+});
 
 app.post("/api/telegram/webhook", async (req, res) => {
   if (!TELEGRAM_WEBHOOK_SECRET ||
@@ -646,6 +848,8 @@ async function configureTelegramWebhook() {
           { command: "srn", description: "SRN performance" },
           { command: "operators", description: "Today's operator ranking" },
           { command: "health", description: "Check system health" },
+          { command: "activity", description: "Live operator activity" },
+          { command: "monitor", description: "Monitoring configuration/status" },
           { command: "help", description: "Show available commands" },
           { command: "id", description: "Show your Telegram user ID" }
         ]
@@ -660,4 +864,5 @@ async function configureTelegramWebhook() {
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`R&R Team Telegram API listening on port ${PORT}`);
   configureTelegramWebhook();
+  setInterval(() => runMonitoringChecks().catch((error) => console.error("Monitoring check failed:", error.message)), 60 * 1000);
 });
