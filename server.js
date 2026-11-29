@@ -346,6 +346,284 @@ app.post("/api/log", async (req, res) => {
   }
 });
 
+
+/************************************************************
+ * TELEGRAM COMMAND CENTRE
+ * Incoming commands are private-chat and admin-ID restricted.
+ * Existing hourly/daily photo and website logging routes remain.
+ ************************************************************/
+const APPS_SCRIPT_URL = process.env.APPS_SCRIPT_URL ||
+  "https://script.google.com/macros/s/AKfycbwKXUz5jh8Nmmj2euxU0mp9X-_pxZMaXNNEghelnlXIKZg_yLgk16OGGNwew6WAbf_E1g/exec";
+const TELEGRAM_WEBHOOK_SECRET = process.env.TELEGRAM_WEBHOOK_SECRET || "";
+const TELEGRAM_ADMIN_IDS = new Set(
+  String(process.env.TELEGRAM_ADMIN_IDS || "")
+    .split(",").map((value) => value.trim()).filter(Boolean)
+);
+const processedTelegramUpdates = new Set();
+
+function formatNumber(value) {
+  return safeCount(value).toLocaleString("en-IN");
+}
+
+async function sendTelegramText(chatId, message) {
+  const response = await fetch("https://api.telegram.org/bot" + BOT_TOKEN + "/sendMessage", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      chat_id: chatId,
+      text: String(message).slice(0, 4000),
+      disable_web_page_preview: true
+    })
+  });
+  const data = await response.json();
+  if (!response.ok || !data.ok) throw new Error(data.description || "Telegram message delivery failed");
+}
+
+async function getAppsScriptModule(action) {
+  const url = new URL(APPS_SCRIPT_URL);
+  url.searchParams.set("action", action);
+  url.searchParams.set("telegram", "1");
+  url.searchParams.set("nocache", String(Date.now()));
+  const response = await fetch(url, { method: "GET", redirect: "follow" });
+  if (!response.ok) throw new Error("Apps Script returned HTTP " + response.status);
+  const body = await response.text();
+  let data;
+  try { data = JSON.parse(body); }
+  catch (_error) { throw new Error("Apps Script did not return JSON. Check its web-app deployment."); }
+  if (!data || data.success !== true) throw new Error(data && data.error ? data.error : "Apps Script dashboard data is unavailable.");
+  return data;
+}
+
+function combineTelegramOperators(modules) {
+  const totals = new Map();
+  for (const module of modules) {
+    const names = module && module.nameWise ? module.nameWise : {};
+    for (const [rawName, rawCount] of Object.entries(names)) {
+      const name = String(rawName || "Unknown").trim() || "Unknown";
+      const key = name.toLowerCase();
+      const existing = totals.get(key) || { name: name, scanned: 0 };
+      existing.scanned += safeCount(rawCount);
+      if (name.length > existing.name.length) existing.name = name;
+      totals.set(key, existing);
+    }
+  }
+  return Array.from(totals.values()).sort((a, b) =>
+    b.scanned - a.scanned || a.name.localeCompare(b.name)
+  );
+}
+
+function formatModuleMessage(name, data) {
+  const required = safeCount(data.totalRequired);
+  const scanned = safeCount(data.totalScanned);
+  const pending = safeCount(data.totalPending);
+  const today = safeCount(data.totalTodayScanned);
+  const achievement = required ? (scanned / required * 100).toFixed(1) : "0.0";
+  const operators = Object.entries(data.nameWise || {})
+    .map(([operator, count]) => ({ operator: operator, count: safeCount(count) }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 8);
+  const operatorText = operators.length
+    ? operators.map((item, index) => (index + 1) + ". " + item.operator + ": " + formatNumber(item.count)).join("\n")
+    : "No scans recorded today";
+  return [
+    "R&R TEAM • " + name + " PERFORMANCE",
+    "Quantity required: " + formatNumber(required),
+    "Total scanned: " + formatNumber(scanned),
+    "Today scanned: " + formatNumber(today),
+    "Pending: " + formatNumber(pending),
+    "Achievement: " + achievement + "%",
+    "",
+    "TODAY'S OPERATORS",
+    operatorText
+  ].join("\n");
+}
+
+async function handleTelegramCommand(message) {
+  const chatId = message && message.chat && message.chat.id;
+  const fromId = message && message.from && message.from.id;
+  const chatType = message && message.chat && message.chat.type;
+  const rawText = String(message && message.text || "").trim();
+  if (!chatId || !fromId || !rawText.startsWith("/")) return;
+  const command = rawText.split(/\s+/)[0].split("@")[0].toLowerCase();
+
+  // Safe setup command: reveals only the sender's own Telegram ID.
+  if (command === "/id" || command === "/whoami" || command === "/start") {
+    await sendTelegramText(chatId,
+      "R&R Team Telegram Bot\nYour Telegram user ID: " + fromId +
+      "\n\nSend this ID to the system administrator to enable admin commands."
+    );
+    return;
+  }
+
+  if (chatType !== "private") {
+    await sendTelegramText(chatId, "For privacy, use the bot in a private chat.");
+    return;
+  }
+  if (!TELEGRAM_ADMIN_IDS.has(String(fromId))) {
+    await sendTelegramText(chatId, "Access restricted. Your Telegram account is not an authorized R&R Team admin.");
+    return;
+  }
+
+  if (command === "/help") {
+    await sendTelegramText(chatId, [
+      "R&R TEAM • TELEGRAM COMMAND CENTRE",
+      "",
+      "/today — Combined W2R + R2W + SRN performance",
+      "/w2r — W2R performance",
+      "/r2w — R2W performance",
+      "/srn — SRN performance",
+      "/operators — Combined operator ranking today",
+      "/health — Website and dashboard health",
+      "/help — Show commands"
+    ].join("\n"));
+    return;
+  }
+
+  if (command === "/today") {
+    const results = await Promise.all([
+      getAppsScriptModule("dashboard"),
+      getAppsScriptModule("r2w-dashboard"),
+      getAppsScriptModule("srn-dashboard")
+    ]);
+    const required = results.reduce((sum, item) => sum + safeCount(item.totalRequired), 0);
+    const scanned = results.reduce((sum, item) => sum + safeCount(item.totalScanned), 0);
+    const today = results.reduce((sum, item) => sum + safeCount(item.totalTodayScanned), 0);
+    const pending = results.reduce((sum, item) => sum + safeCount(item.totalPending), 0);
+    const achievement = required ? (scanned / required * 100).toFixed(1) : "0.0";
+    const lines = [
+      "R&R TEAM • LIVE OVERALL PERFORMANCE",
+      "",
+      "Quantity required: " + formatNumber(required),
+      "Total scanned: " + formatNumber(scanned),
+      "Today scanned: " + formatNumber(today),
+      "Total pending: " + formatNumber(pending),
+      "Achievement: " + achievement + "%",
+      "",
+      "MODULE BREAKDOWN",
+      "W2R: " + formatNumber(results[0].totalScanned) + " scanned • " + formatNumber(results[0].totalPending) + " pending • Today " + formatNumber(results[0].totalTodayScanned),
+      "R2W: " + formatNumber(results[1].totalScanned) + " scanned • " + formatNumber(results[1].totalPending) + " pending • Today " + formatNumber(results[1].totalTodayScanned),
+      "SRN: " + formatNumber(results[2].totalScanned) + " scanned • " + formatNumber(results[2].totalPending) + " pending • Today " + formatNumber(results[2].totalTodayScanned)
+    ];
+    await sendTelegramText(chatId, lines.join("\n"));
+    return;
+  }
+
+  if (command === "/w2r" || command === "/r2w" || command === "/srn") {
+    const actions = { "/w2r": "dashboard", "/r2w": "r2w-dashboard", "/srn": "srn-dashboard" };
+    const data = await getAppsScriptModule(actions[command]);
+    await sendTelegramText(chatId, formatModuleMessage(command.slice(1).toUpperCase(), data));
+    return;
+  }
+
+  if (command === "/operators") {
+    const modules = await Promise.all([
+      getAppsScriptModule("dashboard"),
+      getAppsScriptModule("r2w-dashboard"),
+      getAppsScriptModule("srn-dashboard")
+    ]);
+    const operators = combineTelegramOperators(modules);
+    const body = operators.length
+      ? operators.slice(0, 20).map((item, index) =>
+          (index + 1) + ". " + item.name + ": " + formatNumber(item.scanned)
+        ).join("\n")
+      : "No scans recorded today.";
+    await sendTelegramText(chatId, "R&R TEAM • TODAY'S COMBINED OPERATOR RANKING\n\n" + body);
+    return;
+  }
+
+  if (command === "/health" || command === "/status") {
+    const checks = await Promise.allSettled([
+      getAppsScriptModule("dashboard"),
+      getAppsScriptModule("r2w-dashboard"),
+      getAppsScriptModule("srn-dashboard")
+    ]);
+    const labels = ["W2R dashboard", "R2W dashboard", "SRN dashboard"];
+    const lines = checks.map((result, index) =>
+      (result.status === "fulfilled" ? "OK" : "ERROR") + " • " + labels[index]
+    );
+    const allOk = checks.every((result) => result.status === "fulfilled");
+    await sendTelegramText(chatId, [
+      "R&R TEAM • SYSTEM HEALTH",
+      "Render API: ONLINE",
+      ...lines,
+      "",
+      allOk ? "All dashboard connections responded." : "One or more dashboard connections need attention."
+    ].join("\n"));
+    return;
+  }
+
+  await sendTelegramText(chatId, "Unknown command. Send /help to see available commands.");
+}
+
+app.post("/api/telegram/webhook", async (req, res) => {
+  if (!TELEGRAM_WEBHOOK_SECRET ||
+      req.headers["x-telegram-bot-api-secret-token"] !== TELEGRAM_WEBHOOK_SECRET) {
+    return res.sendStatus(401);
+  }
+  const updateId = req.body && req.body.update_id;
+  if (Number.isInteger(updateId)) {
+    if (processedTelegramUpdates.has(updateId)) return res.sendStatus(200);
+    processedTelegramUpdates.add(updateId);
+    if (processedTelegramUpdates.size > 1000) {
+      processedTelegramUpdates.delete(processedTelegramUpdates.values().next().value);
+    }
+  }
+  res.sendStatus(200);
+  try {
+    if (req.body && req.body.message) await handleTelegramCommand(req.body.message);
+  } catch (error) {
+    console.error("Telegram command error:", error.message);
+    const chatId = req.body && req.body.message && req.body.message.chat && req.body.message.chat.id;
+    if (chatId) {
+      try { await sendTelegramText(chatId, "Unable to complete that request. Please try again."); }
+      catch (sendError) { console.error("Telegram error reply failed:", sendError.message); }
+    }
+  }
+});
+
+async function configureTelegramWebhook() {
+  if (!BOT_TOKEN || !TELEGRAM_WEBHOOK_SECRET) {
+    console.log("Telegram command webhook not configured. Set TELEGRAM_WEBHOOK_SECRET in Render.");
+    return;
+  }
+  const baseUrl = String(process.env.RENDER_EXTERNAL_URL || "https://starkqr-oq7x.onrender.com").replace(/\/+$/, "");
+  const webhookUrl = baseUrl + "/api/telegram/webhook";
+  try {
+    const response = await fetch("https://api.telegram.org/bot" + BOT_TOKEN + "/setWebhook", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        url: webhookUrl,
+        secret_token: TELEGRAM_WEBHOOK_SECRET,
+        allowed_updates: ["message"]
+      })
+    });
+    const data = await response.json();
+    if (!response.ok || !data.ok) throw new Error(data.description || "setWebhook failed");
+    console.log("Telegram command webhook configured:", webhookUrl);
+    await fetch("https://api.telegram.org/bot" + BOT_TOKEN + "/setMyCommands", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        commands: [
+          { command: "today", description: "Combined live performance" },
+          { command: "w2r", description: "W2R performance" },
+          { command: "r2w", description: "R2W performance" },
+          { command: "srn", description: "SRN performance" },
+          { command: "operators", description: "Today's operator ranking" },
+          { command: "health", description: "Check system health" },
+          { command: "help", description: "Show available commands" },
+          { command: "id", description: "Show your Telegram user ID" }
+        ]
+      })
+    });
+  } catch (error) {
+    console.error("Telegram webhook setup failed:", error.message);
+  }
+}
+
+
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`R&R Team Telegram API listening on port ${PORT}`);
+  configureTelegramWebhook();
 });
