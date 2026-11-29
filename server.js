@@ -361,7 +361,7 @@ const TELEGRAM_ADMIN_IDS = new Set(
 );
 const processedTelegramUpdates = new Set();
 let monitorIdleMinutes = Math.max(1, Number(process.env.MONITOR_IDLE_MINUTES) || 15);
-let monitorErrorThreshold = Math.max(2, Number(process.env.monitorErrorThreshold) || 3);
+let monitorErrorThreshold = Math.max(2, Number(process.env.MONITOR_ERROR_THRESHOLD) || 3);
 let monitorErrorWindowMinutes = Math.max(1, Number(process.env.MONITOR_ERROR_WINDOW_MINUTES) || 10);
 const monitorState = {
   operators: new Map(),
@@ -449,7 +449,7 @@ async function recordMonitoringEvent(event) {
     if (previous.length === monitorErrorThreshold) {
       await sendMonitorAlert("Repeated scanner errors detected.\nOperator: " + operator +
         "\nModule: " + moduleName + "\nErrors: " + previous.length + " within " +
-        MONITOR_ERROR_WINDOW_MINUTES + " minutes" +
+        monitorErrorWindowMinutes + " minutes" +
         (event.message ? "\nLast error: " + String(event.message).slice(0, 250) : ""));
     }
     return { accepted: true, type: "scan_error", errorCount: previous.length };
