@@ -738,19 +738,42 @@ async function handleTelegramCommand(message) {
   }
 
   if (command === "/activity") {
-    const operators = getOperatorActivity();
+    await sendTelegramText(chatId, "⏳ Checking operator activity and today's scan totals...");
+    const labels = ["W2R", "R2W", "SRN"];
+    const actions = ["dashboard", "r2w-dashboard", "srn-dashboard"];
+    const [settled] = await Promise.all([
+      Promise.allSettled(actions.map(getAppsScriptModule))
+    ]);
+    const good = settled.filter((item) => item.status === "fulfilled").map((item) => item.value);
+    const liveCounts = new Map(combineTelegramOperators(good).map((item) => [item.name.toLowerCase(), item.scanned]));
+    const tracked = getOperatorActivity();
+    const known = new Set(tracked.map((item) => item.name.toLowerCase()));
+    const operators = tracked.map((item) => ({
+      ...item,
+      scansToday: liveCounts.get(item.name.toLowerCase()) ?? item.scansToday
+    }));
+    for (const [key, count] of liveCounts.entries()) {
+      if (!known.has(key)) {
+        const name = good.flatMap((module) => Object.entries(module.nameWise || {}))
+          .find(([operator]) => String(operator).toLowerCase() === key)?.[0] || key;
+        operators.push({ name, module: "TODAY", scansToday: count, errors: 0, status: "STATUS UNKNOWN", minutesSinceActivity: null });
+      }
+    }
+    operators.sort((a, b) => b.scansToday - a.scansToday || a.name.localeCompare(b.name));
     const scanning = operators.filter((item) => item.status === "SCANNING");
     const idle = operators.filter((item) => item.status !== "SCANNING");
+    const failed = settled.map((item, index) => item.status === "rejected" ? labels[index] + ": " + item.reason.message : null).filter(Boolean);
     const lines = [
       "R&R TEAM • OPERATOR ACTIVITY",
-      "Active/scanning: " + scanning.length,
-      "Logged in but idle/stopped: " + idle.length,
+      "Scanning now (telemetry): " + scanning.length,
+      "Logged in idle/stopped or status unknown: " + idle.length,
+      failed.length ? "⚠️ Live totals partial: " + failed.join(" | ") : "Live totals: all modules connected",
       ""
     ];
     if (!operators.length) lines.push("No operator telemetry received yet.");
     operators.forEach((item) => {
       lines.push((item.status === "SCANNING" ? "🟢 " : "⚪ ") + item.name +
-        " • " + item.module + " • Scans tracked: " + formatNumber(item.scansToday) +
+        " • " + item.module + " • Today's scans: " + formatNumber(item.scansToday) +
         " • " + item.status + (item.minutesSinceActivity === null ? "" : " (" + item.minutesSinceActivity + " min ago)") +
         (item.errors ? " • Errors: " + item.errors : ""));
     });
