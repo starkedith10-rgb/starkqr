@@ -158,6 +158,64 @@ function buildReportSvg(report) {
   return svg;
 }
 
+
+function dailyPercent(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+}
+
+function buildDailyReportSvg(report) {
+  const t = report.totals || {};
+  const modules = Array.isArray(report.modules) ? report.modules.slice(0, 3) : [];
+  const operators = normalizeItems(report.todayOperators);
+  const required = safeCount(t.required);
+  const scanned = safeCount(t.scanned);
+  const today = safeCount(t.todayScanned);
+  const pending = safeCount(t.pending);
+  const achievement = dailyPercent(t.achievement);
+  const date = escapeXml(String(report.dateLabel || "Daily performance").slice(0, 80));
+  const W = 1200, H = 1390;
+  const cards = [
+    ["QUANTITY REQUIRED", required, "#1688ff", "◎"],
+    ["TOTAL SCANNED", scanned, "#12bd68", "✓"],
+    ["TODAY SCANNED", today, "#12b9e8", "▦"],
+    ["TOTAL PENDING", pending, "#f0a51b", "↻"]
+  ];
+  let s = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">';
+  s += '<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#06132f"/><stop offset="1" stop-color="#092b58"/></linearGradient><linearGradient id="green" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#10d94a"/><stop offset="1" stop-color="#16b95a"/></linearGradient></defs>';
+  s += '<rect width="1200" height="1390" fill="url(#bg)"/><rect width="1200" height="210" fill="#071a3d"/><path d="M0 207H1200" stroke="#10bce8" stroke-width="5"/>';
+  s += '<rect x="30" y="28" width="145" height="145" rx="22" fill="#0b2c58" stroke="#23c7f2" stroke-width="3"/><path d="M55 55H90V65H65V90H55ZM145 55H120V65H135V90H145ZM55 145H65V120H90V110H55ZM145 145H135V120H120V110H145Z" fill="#fff"/><g fill="#fff"><rect x="78" y="78" width="18" height="18"/><rect x="108" y="78" width="12" height="12"/><rect x="128" y="78" width="10" height="18"/><rect x="78" y="108" width="12" height="12"/><rect x="98" y="103" width="18" height="18"/><rect x="126" y="108" width="12" height="12"/></g>';
+  s += '<text x="215" y="82" fill="#fff" font-family="Arial" font-size="58" font-weight="800">R&amp;R TEAM</text><text x="215" y="137" fill="#10c6ef" font-family="Arial" font-size="42" font-weight="800">DAILY PERFORMANCE REPORT</text><text x="600" y="183" text-anchor="middle" fill="#e5f1ff" font-family="Arial" font-size="27" font-weight="700">' + date + '</text>';
+  cards.forEach((c, i) => {
+    const x = 30 + i * 290;
+    s += '<rect x="' + x + '" y="235" width="270" height="175" rx="24" fill="#0a2854" stroke="' + c[2] + '" stroke-width="3"/><circle cx="' + (x+135) + '" cy="280" r="24" fill="' + c[2] + '"/><text x="' + (x+135) + '" y="289" text-anchor="middle" fill="#fff" font-family="Arial" font-size="27" font-weight="700">' + c[3] + '</text><text x="' + (x+135) + '" y="337" text-anchor="middle" fill="#dceaff" font-family="Arial" font-size="19" font-weight="700">' + c[0] + '</text><text x="' + (x+135) + '" y="390" text-anchor="middle" fill="#fff" font-family="Arial" font-size="39" font-weight="800">' + Number(c[1]).toLocaleString("en-IN") + '</text>';
+  });
+  const moduleColors = ["#1688ff", "#12bd68", "#8150e8"];
+  modules.forEach((m, i) => {
+    const x = 30 + i * 385, color = moduleColors[i];
+    const vals = [safeCount(m.required), safeCount(m.scanned), safeCount(m.todayScanned), safeCount(m.pending)];
+    const pct = dailyPercent(m.achievement);
+    s += '<rect x="' + x + '" y="440" width="370" height="270" rx="22" fill="#081f46" stroke="' + color + '" stroke-width="3"/><path d="M' + (x+2) + ' 462Q' + (x+2) + ' 442 ' + (x+22) + ' 442H' + (x+348) + 'Q' + (x+368) + ' 442 ' + (x+368) + ' 462V505H' + (x+2) + 'Z" fill="' + color + '"/><text x="' + (x+185) + '" y="486" text-anchor="middle" fill="#fff" font-family="Arial" font-size="36" font-weight="800">' + escapeXml(m.name || "MODULE") + '</text>';
+    ["Qty Required", "Total Scanned", "Today Scanned", "Pending"].forEach((label, j) => {
+      const y = 548 + j * 40;
+      s += '<text x="' + (x+22) + '" y="' + y + '" fill="#e5efff" font-family="Arial" font-size="20">' + label + '</text><text x="' + (x+345) + '" y="' + y + '" text-anchor="end" fill="#fff" font-family="Arial" font-size="20" font-weight="700">' + vals[j].toLocaleString("en-IN") + '</text>';
+    });
+    s += '<path d="M' + (x+20) + ' 680H' + (x+350) + '" stroke="#42648e" stroke-width="2"/><text x="' + (x+22) + '" y="701" fill="#cde0f8" font-family="Arial" font-size="16" font-weight="700">ACHIEVEMENT</text><text x="' + (x+345) + '" y="701" text-anchor="end" fill="' + (pct >= 90 ? "#28ed55" : "#ffd12a") + '" font-family="Arial" font-size="24" font-weight="800">' + pct + '%</text>';
+  });
+  s += '<rect x="30" y="745" width="720" height="585" rx="24" fill="#081f46" stroke="#1688ff" stroke-width="3"/><path d="M32 770Q32 747 55 747H725Q748 747 748 770V815H32Z" fill="#0b4d9c"/><text x="390" y="794" text-anchor="middle" fill="#fff" font-family="Arial" font-size="29" font-weight="800">OPERATOR PERFORMANCE</text><rect x="48" y="830" width="684" height="52" rx="8" fill="#0c3670"/><text x="72" y="864" fill="#e8f3ff" font-family="Arial" font-size="19" font-weight="700">OPERATOR NAME</text><text x="700" y="864" text-anchor="end" fill="#e8f3ff" font-family="Arial" font-size="19" font-weight="700">TODAY SCANNED</text>';
+  const shown = operators.slice(0, 10);
+  if (!shown.length) s += '<text x="390" y="955" text-anchor="middle" fill="#b5c8df" font-family="Arial" font-size="24">No scans recorded today</text>';
+  shown.forEach((op, i) => {
+    const y = 925 + i * 39;
+    s += '<rect x="48" y="' + (y-27) + '" width="684" height="38" fill="' + (i%2 ? "#09244d" : "#0a2a59") + '"/><text x="72" y="' + y + '" fill="#f0f6ff" font-family="Arial" font-size="19">' + (i+1) + '. ' + escapeXml(op.name.slice(0,34)) + '</text><text x="700" y="' + y + '" text-anchor="end" fill="#fff" font-family="Arial" font-size="20" font-weight="700">' + op.scanned.toLocaleString("en-IN") + '</text>';
+  });
+  const operatorTotal = operators.reduce((sum, op) => sum + op.scanned, 0);
+  s += '<rect x="48" y="1270" width="684" height="42" rx="8" fill="#0756ad"/><text x="72" y="1299" fill="#fff" font-family="Arial" font-size="21" font-weight="800">TOTAL</text><text x="700" y="1299" text-anchor="end" fill="#35ef62" font-family="Arial" font-size="23" font-weight="800">' + operatorTotal.toLocaleString("en-IN") + '</text>';
+  const gaugeLength = 408, gaugeOffset = gaugeLength * (1 - Math.min(100, achievement) / 100);
+  s += '<rect x="780" y="745" width="390" height="585" rx="24" fill="#081f46" stroke="#1688ff" stroke-width="3"/><text x="975" y="805" text-anchor="middle" fill="#fff" font-family="Arial" font-size="27" font-weight="800">TOTAL % ACHIEVED</text><path d="M845 1060A130 130 0 0 1 1105 1060" fill="none" stroke="#31496b" stroke-width="30" stroke-linecap="round"/><path d="M845 1060A130 130 0 0 1 1105 1060" fill="none" stroke="#18e83d" stroke-width="30" stroke-linecap="round" stroke-dasharray="' + gaugeLength + '" stroke-dashoffset="' + gaugeOffset + '"/><text x="975" y="1025" text-anchor="middle" fill="#fff" font-family="Arial" font-size="76" font-weight="800">' + achievement + '%</text><rect x="805" y="1110" width="340" height="105" rx="20" fill="url(#green)"/><text x="975" y="1176" text-anchor="middle" fill="#fff" font-family="Arial" font-size="34" font-weight="800">' + (achievement >= 100 ? "TARGET MET" : "IN PROGRESS") + '</text><text x="975" y="1260" text-anchor="middle" fill="#b8d4f4" font-family="Arial" font-size="17">Scanned ÷ Required × 100</text><path d="M30 1355H1170" stroke="#14bfe8" stroke-width="3"/><text x="600" y="1380" text-anchor="middle" fill="#b8d4f4" font-family="Arial" font-size="17">R&amp;R Team • Automated Daily Report • 6:30 PM IST</text></svg>';
+  return s;
+}
+
 function isValidReportSecret(candidate) {
   if (!REPORT_SECRET || !candidate) return false;
   const expected = Buffer.from(REPORT_SECRET);
@@ -204,6 +262,39 @@ app.post("/api/hourly-report", async (req, res) => {
   } catch (error) {
     console.error("Hourly report photo error:", error.message);
     return res.status(500).json({ success: false, error: "Unable to create or send hourly report photo" });
+  }
+});
+
+
+app.post("/api/daily-report", async (req, res) => {
+  try {
+    if (!isValidReportSecret(req.headers["x-report-secret"])) {
+      return res.status(401).json({ success: false, error: "Unauthorized report request" });
+    }
+    if (!BOT_TOKEN || !CHAT_ID) {
+      return res.status(500).json({ success: false, error: "Telegram environment variables are not configured" });
+    }
+    const report = req.body || {};
+    if (!report.dateLabel || !report.totals || !Array.isArray(report.modules) || !Array.isArray(report.todayOperators)) {
+      return res.status(400).json({ success: false, error: "Invalid daily report payload" });
+    }
+    const svg = buildDailyReportSvg(report);
+    const png = await sharp(Buffer.from(svg)).png().toBuffer();
+    const caption = "R&R Team • Daily performance report\n" + String(report.dateLabel).slice(0, 100) + "\nAchievement: " + dailyPercent(report.totals.achievement) + "%";
+    const form = new FormData();
+    form.append("chat_id", CHAT_ID);
+    form.append("caption", caption.slice(0, 1000));
+    form.append("photo", new Blob([png], { type: "image/png" }), "rr-team-daily-performance.png");
+    const telegramResponse = await fetch("https://api.telegram.org/bot" + BOT_TOKEN + "/sendPhoto", { method: "POST", body: form });
+    const telegramData = await telegramResponse.json();
+    if (!telegramResponse.ok || !telegramData.ok) {
+      console.error("Telegram daily photo delivery failed:", telegramData.description || telegramResponse.status);
+      return res.status(502).json({ success: false, error: telegramData.description || "Telegram daily photo delivery failed" });
+    }
+    return res.json({ success: true, photo: true });
+  } catch (error) {
+    console.error("Daily report photo error:", error.message);
+    return res.status(500).json({ success: false, error: "Unable to create or send daily report photo" });
   }
 });
 
