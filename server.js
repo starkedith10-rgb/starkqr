@@ -446,8 +446,12 @@ async function handleTelegramCommand(message) {
   if (!chatId || !fromId || !rawText.startsWith("/")) return;
   const command = rawText.split(/\s+/)[0].split("@")[0].toLowerCase();
 
-  // Safe setup command: reveals only the sender's own Telegram ID.
+  // Safe setup command: reveals only the sender's own ID in a private chat.
   if (command === "/id" || command === "/whoami" || command === "/start") {
+    if (chatType !== "private") {
+      await sendTelegramText(chatId, "Please open a private chat with this bot and send /id.");
+      return;
+    }
     await sendTelegramText(chatId,
       "R&R Team Telegram Bot\nYour Telegram user ID: " + fromId +
       "\n\nSend this ID to the system administrator to enable admin commands."
