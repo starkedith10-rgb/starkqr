@@ -498,7 +498,7 @@ async function runMonitoringChecks() {
       now - monitorState.lastScanAt >= monitorIdleMinutes * 60000 &&
       !monitorState.idleAlertSent) {
     monitorState.idleAlertSent = true;
-    await sendMonitorAlert("NO SCANNING ACTIVITY for at least " + MONITOR_IDLE_MINUTES +
+    await sendMonitorAlert("NO SCANNING ACTIVITY for at least " + monitorIdleMinutes +
       " minutes.\nLast successful scan: " +
       new Date(monitorState.lastScanAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }));
   }
