@@ -416,6 +416,7 @@ async function recordMonitoringEvent(event) {
   if (type === "login" || type === "user_login" || type === "session_start") {
     const current = monitorState.operators.get(operator) || { name: operator, loginAt: now, lastSeenAt: now, lastScanAt: 0, scansToday: 0, module: moduleName, errors: 0 };
     current.loginAt = now;
+    current.loggedOutAt = 0;
     current.lastSeenAt = now;
     current.module = moduleName;
     monitorState.operators.set(operator, current);
@@ -464,6 +465,14 @@ async function recordMonitoringEvent(event) {
     return { accepted: true, type: "lr_completed" };
   }
 
+  if (type === "logout" || type === "user_logout" || type === "session_end") {
+    const current = monitorState.operators.get(operator) || { name: operator, loginAt: 0, lastSeenAt: now, lastScanAt: 0, scansToday: 0, module: moduleName, errors: 0 };
+    current.loggedOutAt = now;
+    current.lastSeenAt = now;
+    monitorState.operators.set(operator, current);
+    return { accepted: true, type: "logout" };
+  }
+
   if (type === "heartbeat" || type === "activity") {
     const current = monitorState.operators.get(operator) || { name: operator, loginAt: now, lastSeenAt: now, lastScanAt: 0, scansToday: 0, module: moduleName, errors: 0 };
     current.lastSeenAt = now;
@@ -484,9 +493,11 @@ function getOperatorActivity() {
       module: item.module,
       scansToday: item.scansToday,
       errors: item.errors,
-      status: item.lastScanAt && now - item.lastScanAt <= monitorIdleMinutes * 60000
-        ? "SCANNING"
-        : (item.lastScanAt ? "STOPPED SCANNING" : "LOGGED IN / NOT SCANNING"),
+      status: item.loggedOutAt
+        ? "LOGGED OUT"
+        : (item.lastScanAt && now - item.lastScanAt <= monitorIdleMinutes * 60000
+          ? "SCANNING"
+          : (item.lastScanAt ? "STOPPED SCANNING" : "LOGGED IN / NOT SCANNING")),
       minutesSinceActivity: last ? Math.floor((now - last) / 60000) : null
     };
   }).sort((a, b) => a.name.localeCompare(b.name));
@@ -741,9 +752,7 @@ async function handleTelegramCommand(message) {
     await sendTelegramText(chatId, "⏳ Checking operator activity and today's scan totals...");
     const labels = ["W2R", "R2W", "SRN"];
     const actions = ["dashboard", "r2w-dashboard", "srn-dashboard"];
-    const [settled] = await Promise.all([
-      Promise.allSettled(actions.map(getAppsScriptModule))
-    ]);
+    const settled = await Promise.allSettled(actions.map(getAppsScriptModule));
     const good = settled.filter((item) => item.status === "fulfilled").map((item) => item.value);
     const liveCounts = new Map(combineTelegramOperators(good).map((item) => [item.name.toLowerCase(), item.scanned]));
     const tracked = getOperatorActivity();
