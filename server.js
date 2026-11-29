@@ -360,9 +360,9 @@ const TELEGRAM_ADMIN_IDS = new Set(
     .split(",").map((value) => value.trim()).filter(Boolean)
 );
 const processedTelegramUpdates = new Set();
-const MONITOR_IDLE_MINUTES = Math.max(1, Number(process.env.MONITOR_IDLE_MINUTES) || 15);
-const MONITOR_ERROR_THRESHOLD = Math.max(2, Number(process.env.MONITOR_ERROR_THRESHOLD) || 3);
-const MONITOR_ERROR_WINDOW_MINUTES = Math.max(1, Number(process.env.MONITOR_ERROR_WINDOW_MINUTES) || 10);
+let monitorIdleMinutes = Math.max(1, Number(process.env.MONITOR_IDLE_MINUTES) || 15);
+let monitorErrorThreshold = Math.max(2, Number(process.env.monitorErrorThreshold) || 3);
+let monitorErrorWindowMinutes = Math.max(1, Number(process.env.MONITOR_ERROR_WINDOW_MINUTES) || 10);
 const monitorState = {
   operators: new Map(),
   errors: new Map(),
@@ -437,7 +437,7 @@ async function recordMonitoringEvent(event) {
 
   if (["scan_error", "submission_error", "error"].includes(type)) {
     const key = operator.toLowerCase();
-    const cutoff = now - MONITOR_ERROR_WINDOW_MINUTES * 60000;
+    const cutoff = now - monitorErrorWindowMinutes * 60000;
     const previous = (monitorState.errors.get(key) || []).filter((time) => time >= cutoff);
     previous.push(now);
     monitorState.errors.set(key, previous);
@@ -446,7 +446,7 @@ async function recordMonitoringEvent(event) {
     current.errors = previous.length;
     current.module = moduleName;
     monitorState.operators.set(operator, current);
-    if (previous.length === MONITOR_ERROR_THRESHOLD) {
+    if (previous.length === monitorErrorThreshold) {
       await sendMonitorAlert("Repeated scanner errors detected.\nOperator: " + operator +
         "\nModule: " + moduleName + "\nErrors: " + previous.length + " within " +
         MONITOR_ERROR_WINDOW_MINUTES + " minutes" +
@@ -484,7 +484,9 @@ function getOperatorActivity() {
       module: item.module,
       scansToday: item.scansToday,
       errors: item.errors,
-      status: item.lastScanAt && now - item.lastScanAt <= MONITOR_IDLE_MINUTES * 60000 ? "SCANNING" : "IDLE",
+      status: item.lastScanAt && now - item.lastScanAt <= monitorIdleMinutes * 60000
+        ? "SCANNING"
+        : (item.lastScanAt ? "STOPPED SCANNING" : "LOGGED IN / NOT SCANNING"),
       minutesSinceActivity: last ? Math.floor((now - last) / 60000) : null
     };
   }).sort((a, b) => a.name.localeCompare(b.name));
@@ -493,7 +495,7 @@ function getOperatorActivity() {
 async function runMonitoringChecks() {
   const now = Date.now();
   if (monitorState.lastScanAt &&
-      now - monitorState.lastScanAt >= MONITOR_IDLE_MINUTES * 60000 &&
+      now - monitorState.lastScanAt >= monitorIdleMinutes * 60000 &&
       !monitorState.idleAlertSent) {
     monitorState.idleAlertSent = true;
     await sendMonitorAlert("NO SCANNING ACTIVITY for at least " + MONITOR_IDLE_MINUTES +
@@ -630,6 +632,8 @@ async function handleTelegramCommand(message) {
       "/health — Render and dashboard health",
       "/activity — Live operator activity and idle status",
       "/monitor — Monitoring thresholds and last scan status",
+      "/setidle 15 — Set no-scanning alert threshold",
+      "/seterrors 3 10 — Set repeated-error threshold and window",
       "/help — Show commands"
     ].join("\n"));
     return;
@@ -705,14 +709,42 @@ async function handleTelegramCommand(message) {
   }
 
 
+  if (command === "/setidle") {
+    const minutes = Number(rawText.split(/\s+/)[1]);
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 240) {
+      await sendTelegramText(chatId, "Usage: /setidle 15 (choose 1–240 minutes)");
+      return;
+    }
+    monitorIdleMinutes = minutes;
+    monitorState.idleAlertSent = false;
+    await sendTelegramText(chatId, "No-scanning alert threshold is now " + minutes + " minutes. This setting lasts until Render restarts.");
+    return;
+  }
+
+  if (command === "/seterrors") {
+    const parts = rawText.split(/\s+/);
+    const threshold = Number(parts[1]);
+    const windowMinutes = Number(parts[2]);
+    if (!Number.isInteger(threshold) || threshold < 2 || threshold > 20 ||
+        !Number.isInteger(windowMinutes) || windowMinutes < 1 || windowMinutes > 120) {
+      await sendTelegramText(chatId, "Usage: /seterrors 3 10 (2–20 errors within 1–120 minutes)");
+      return;
+    }
+    monitorErrorThreshold = threshold;
+    monitorErrorWindowMinutes = windowMinutes;
+    monitorState.errors.clear();
+    await sendTelegramText(chatId, "Repeated-error alert set to " + threshold + " errors within " + windowMinutes + " minutes. This setting lasts until Render restarts.");
+    return;
+  }
+
   if (command === "/activity") {
     const operators = getOperatorActivity();
     const scanning = operators.filter((item) => item.status === "SCANNING");
-    const idle = operators.filter((item) => item.status === "IDLE");
+    const idle = operators.filter((item) => item.status !== "SCANNING");
     const lines = [
       "R&R TEAM • OPERATOR ACTIVITY",
       "Active/scanning: " + scanning.length,
-      "Idle/stopped: " + idle.length,
+      "Logged in but idle/stopped: " + idle.length,
       ""
     ];
     if (!operators.length) lines.push("No operator telemetry received yet.");
@@ -732,8 +764,8 @@ async function handleTelegramCommand(message) {
       : "No scan telemetry received since service start";
     await sendTelegramText(chatId, [
       "R&R TEAM • MONITORING STATUS",
-      "No-activity alert threshold: " + MONITOR_IDLE_MINUTES + " minutes",
-      "Repeated-error threshold: " + MONITOR_ERROR_THRESHOLD + " errors / " + MONITOR_ERROR_WINDOW_MINUTES + " minutes",
+      "No-activity alert threshold: " + monitorIdleMinutes + " minutes",
+      "Repeated-error threshold: " + monitorErrorThreshold + " errors / " + monitorErrorWindowMinutes + " minutes",
       "Tracked operators: " + monitorState.operators.size,
       "Last successful scan event: " + lastScan,
       "Telemetry endpoint: /api/monitor/event",
@@ -850,6 +882,8 @@ async function configureTelegramWebhook() {
           { command: "health", description: "Check system health" },
           { command: "activity", description: "Live operator activity" },
           { command: "monitor", description: "Monitoring configuration/status" },
+          { command: "setidle", description: "Set inactivity alert minutes" },
+          { command: "seterrors", description: "Set repeated error threshold" },
           { command: "help", description: "Show available commands" },
           { command: "id", description: "Show your Telegram user ID" }
         ]
@@ -860,6 +894,19 @@ async function configureTelegramWebhook() {
   }
 }
 
+
+process.on("unhandledRejection", (reason) => {
+  const message = String(reason && reason.message || reason || "Unknown rejection").slice(0, 300);
+  console.error("Unhandled promise rejection:", message);
+  sendMonitorAlert("Unhandled server promise rejection: " + message);
+});
+
+process.on("uncaughtException", (error) => {
+  console.error("Uncaught server exception:", error);
+  const shutdown = sendMonitorAlert("Uncaught server exception. " + String(error && error.stack || error).slice(0, 700));
+  Promise.resolve(shutdown).finally(() => process.exit(1));
+  setTimeout(() => process.exit(1), 5000).unref();
+});
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`R&R Team Telegram API listening on port ${PORT}`);
