@@ -846,9 +846,18 @@ app.post("/api/monitor/event", async (req, res) => {
     return res.status(401).json({ success: false, error: "Unauthorized monitoring event" });
   }
   try {
-    const result = await recordMonitoringEvent(req.body || {});
-    if (!result.accepted) return res.status(400).json({ success: false, error: result.error });
-    return res.json({ success: true, ...result });
+    const events = Array.isArray(req.body && req.body.events)
+      ? req.body.events.slice(0, 100)
+      : [req.body || {}];
+    const results = [];
+    for (const event of events) results.push(await recordMonitoringEvent(event));
+    const rejected = results.filter((item) => !item.accepted);
+    return res.status(rejected.length ? 400 : 200).json({
+      success: rejected.length === 0,
+      accepted: results.length - rejected.length,
+      rejected: rejected.length,
+      results: results.slice(0, 100)
+    });
   } catch (error) {
     console.error("Monitoring event error:", error.message);
     return res.status(500).json({ success: false, error: "Unable to process monitoring event" });
