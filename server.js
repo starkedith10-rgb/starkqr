@@ -384,13 +384,25 @@ async function getAppsScriptModule(action) {
   url.searchParams.set("action", action);
   url.searchParams.set("telegram", "1");
   url.searchParams.set("nocache", String(Date.now()));
-  const response = await fetch(url, { method: "GET", redirect: "follow" });
-  if (!response.ok) throw new Error("Apps Script returned HTTP " + response.status);
+  let response;
+  try {
+    response = await fetch(url, {
+      method: "GET",
+      redirect: "follow",
+      signal: AbortSignal.timeout(15000)
+    });
+  } catch (error) {
+    if (error && (error.name === "TimeoutError" || error.name === "AbortError")) {
+      throw new Error("Apps Script timed out after 15 seconds (" + action + ").");
+    }
+    throw new Error("Apps Script connection failed (" + action + "): " + String(error.message || error).slice(0, 160));
+  }
+  if (!response.ok) throw new Error("Apps Script returned HTTP " + response.status + " (" + action + ").");
   const body = await response.text();
   let data;
   try { data = JSON.parse(body); }
-  catch (_error) { throw new Error("Apps Script did not return JSON. Check its web-app deployment."); }
-  if (!data || data.success !== true) throw new Error(data && data.error ? data.error : "Apps Script dashboard data is unavailable.");
+  catch (_error) { throw new Error("Apps Script did not return JSON (" + action + "). Check its web-app deployment."); }
+  if (!data || data.success !== true) throw new Error(data && data.error ? data.error : "Apps Script dashboard data is unavailable (" + action + ").");
   return data;
 }
 
@@ -484,18 +496,24 @@ async function handleTelegramCommand(message) {
   }
 
   if (command === "/today") {
-    const results = await Promise.all([
-      getAppsScriptModule("dashboard"),
-      getAppsScriptModule("r2w-dashboard"),
-      getAppsScriptModule("srn-dashboard")
-    ]);
-    const required = results.reduce((sum, item) => sum + safeCount(item.totalRequired), 0);
-    const scanned = results.reduce((sum, item) => sum + safeCount(item.totalScanned), 0);
-    const today = results.reduce((sum, item) => sum + safeCount(item.totalTodayScanned), 0);
-    const pending = results.reduce((sum, item) => sum + safeCount(item.totalPending), 0);
+    await sendTelegramText(chatId, "⏳ Fetching the live W2R + R2W + SRN report...");
+    const labels = ["W2R", "R2W", "SRN"];
+    const actions = ["dashboard", "r2w-dashboard", "srn-dashboard"];
+    const settled = await Promise.allSettled(actions.map(getAppsScriptModule));
+    const good = settled.filter((item) => item.status === "fulfilled").map((item) => item.value);
+    if (!good.length) {
+      const errors = settled.map((item, index) => labels[index] + ": " + item.reason.message);
+      await sendTelegramText(chatId, "❌ LIVE REPORT UNAVAILABLE\n\n" + errors.join("\n"));
+      return;
+    }
+    const required = good.reduce((sum, item) => sum + safeCount(item.totalRequired), 0);
+    const scanned = good.reduce((sum, item) => sum + safeCount(item.totalScanned), 0);
+    const today = good.reduce((sum, item) => sum + safeCount(item.totalTodayScanned), 0);
+    const pending = good.reduce((sum, item) => sum + safeCount(item.totalPending), 0);
     const achievement = required ? (scanned / required * 100).toFixed(1) : "0.0";
     const lines = [
       "R&R TEAM • LIVE OVERALL PERFORMANCE",
+      settled.every((item) => item.status === "fulfilled") ? "Data status: All modules connected" : "⚠️ PARTIAL REPORT — one or more modules failed",
       "",
       "Quantity required: " + formatNumber(required),
       "Total scanned: " + formatNumber(scanned),
@@ -503,39 +521,51 @@ async function handleTelegramCommand(message) {
       "Total pending: " + formatNumber(pending),
       "Achievement: " + achievement + "%",
       "",
-      "MODULE BREAKDOWN",
-      "W2R: " + formatNumber(results[0].totalScanned) + " scanned • " + formatNumber(results[0].totalPending) + " pending • Today " + formatNumber(results[0].totalTodayScanned),
-      "R2W: " + formatNumber(results[1].totalScanned) + " scanned • " + formatNumber(results[1].totalPending) + " pending • Today " + formatNumber(results[1].totalTodayScanned),
-      "SRN: " + formatNumber(results[2].totalScanned) + " scanned • " + formatNumber(results[2].totalPending) + " pending • Today " + formatNumber(results[2].totalTodayScanned)
+      "MODULE BREAKDOWN"
     ];
+    settled.forEach((item, index) => {
+      lines.push(item.status === "fulfilled"
+        ? labels[index] + ": " + formatNumber(item.value.totalScanned) + " scanned • " + formatNumber(item.value.totalPending) + " pending • Today " + formatNumber(item.value.totalTodayScanned)
+        : labels[index] + ": ERROR — " + item.reason.message);
+    });
     await sendTelegramText(chatId, lines.join("\n"));
     return;
   }
 
   if (command === "/w2r" || command === "/r2w" || command === "/srn") {
     const actions = { "/w2r": "dashboard", "/r2w": "r2w-dashboard", "/srn": "srn-dashboard" };
+    const moduleName = command.slice(1).toUpperCase();
+    await sendTelegramText(chatId, "⏳ Fetching live " + moduleName + " performance...");
     const data = await getAppsScriptModule(actions[command]);
-    await sendTelegramText(chatId, formatModuleMessage(command.slice(1).toUpperCase(), data));
+    await sendTelegramText(chatId, formatModuleMessage(moduleName, data));
     return;
   }
 
   if (command === "/operators") {
-    const modules = await Promise.all([
-      getAppsScriptModule("dashboard"),
-      getAppsScriptModule("r2w-dashboard"),
-      getAppsScriptModule("srn-dashboard")
-    ]);
+    await sendTelegramText(chatId, "⏳ Fetching today's combined operator ranking...");
+    const labels = ["W2R", "R2W", "SRN"];
+    const actions = ["dashboard", "r2w-dashboard", "srn-dashboard"];
+    const settled = await Promise.allSettled(actions.map(getAppsScriptModule));
+    const modules = settled.filter((item) => item.status === "fulfilled").map((item) => item.value);
+    if (!modules.length) {
+      await sendTelegramText(chatId, "❌ Operator report unavailable. All three dashboard requests failed:\n" +
+        settled.map((item, index) => labels[index] + ": " + item.reason.message).join("\n"));
+      return;
+    }
     const operators = combineTelegramOperators(modules);
     const body = operators.length
       ? operators.slice(0, 20).map((item, index) =>
           (index + 1) + ". " + item.name + ": " + formatNumber(item.scanned)
         ).join("\n")
       : "No scans recorded today.";
-    await sendTelegramText(chatId, "R&R TEAM • TODAY'S COMBINED OPERATOR RANKING\n\n" + body);
+    const failures = settled.map((item, index) => item.status === "rejected" ? labels[index] + ": " + item.reason.message : null).filter(Boolean);
+    await sendTelegramText(chatId, "R&R TEAM • TODAY'S COMBINED OPERATOR RANKING\n" +
+      (failures.length ? "⚠️ Partial data — " + failures.join(" | ") + "\n\n" : "\n") + body);
     return;
   }
 
   if (command === "/health" || command === "/status") {
+    await sendTelegramText(chatId, "⏳ Checking Render and all three dashboard connections...");
     const checks = await Promise.allSettled([
       getAppsScriptModule("dashboard"),
       getAppsScriptModule("r2w-dashboard"),
@@ -579,7 +609,7 @@ app.post("/api/telegram/webhook", async (req, res) => {
     console.error("Telegram command error:", error.message);
     const chatId = req.body && req.body.message && req.body.message.chat && req.body.message.chat.id;
     if (chatId) {
-      try { await sendTelegramText(chatId, "Unable to complete that request. Please try again."); }
+      try { await sendTelegramText(chatId, "❌ Command failed: " + String(error.message || error).slice(0, 700)); }
       catch (sendError) { console.error("Telegram error reply failed:", sendError.message); }
     }
   }
