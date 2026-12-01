@@ -498,6 +498,45 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
 @media(max-width:500px){.topbar{height:64px;padding:0 11px;}.sidebar{top:64px;}.main{padding-top:80px;}.status-panel{padding:18px;border-radius:14px;}.kpi-card{min-height:120px;}}
 
 
+
+/* HOLOGRAPHIC SCANNER RING — layered segmented geometry from approved reference */
+.hud-ai{isolation:isolate}
+.hud-ai:before{
+ inset:0;
+ border-radius:50%;
+ background:conic-gradient(from -92deg,
+  transparent 0deg 8deg,#00baff 9deg 11deg,transparent 12deg 39deg,
+  #00baff 40deg 43deg,transparent 44deg 77deg,
+  #00dfff 78deg 81deg,transparent 82deg 111deg,
+  #00aaff 112deg 116deg,transparent 117deg 174deg,
+  #00dfff 175deg 181deg,transparent 182deg 221deg,
+  #00baff 222deg 225deg,transparent 226deg 271deg,
+  #00dfff 272deg 276deg,transparent 277deg 319deg,
+  #00baff 320deg 323deg,transparent 324deg 360deg);
+ mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 2px));
+ filter:drop-shadow(0 0 7px #008fff);
+}
+.hud-ai:after{
+ content:"";position:absolute;inset:5.5%;border-radius:50%;pointer-events:none;
+ background:
+  repeating-conic-gradient(from -90deg,rgba(0,203,255,.95) 0deg 0.65deg,transparent .8deg 3.2deg);
+ -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1px));
+ mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1px));
+ opacity:.82;filter:drop-shadow(0 0 4px rgba(0,174,255,.9));
+}
+.ai-orbit{z-index:1}
+.orbit-one{inset:7%;border:2px solid transparent;border-top-color:#00caff;border-right-color:rgba(0,178,255,.82);border-bottom-color:rgba(0,178,255,.18);border-left-color:rgba(0,178,255,.55);box-shadow:0 0 12px rgba(0,175,255,.55),inset 0 0 10px rgba(0,175,255,.2)}
+.orbit-two{inset:12%;border:8px solid transparent;border-top-color:#00caff;border-right-color:#087bff;border-bottom-color:rgba(0,190,255,.18);border-left-color:#00baff;filter:drop-shadow(0 0 8px #00aaff)}
+.orbit-three{inset:17%;border:1px dashed rgba(75,207,255,.9);box-shadow:inset 0 0 22px rgba(0,164,255,.18)}
+.orbit-four{inset:22%;border:3px solid transparent;border-left-color:#00baff;border-right-color:#00baff;border-top-color:rgba(0,190,255,.65);border-bottom-color:rgba(0,190,255,.65)}
+.ai-core{z-index:3;width:48%;height:48%;outline:1px solid rgba(0,190,255,.22);outline-offset:12px}
+.hud-floor{z-index:0}
+@media(max-width:650px){
+ .hud-ai:after{inset:5%}
+ .orbit-two{border-width:5px}
+ .ai-core{outline-offset:7px}
+}
+
 /* REFERENCE FINISH — closer alignment with the approved initialization artwork */
 #loadingScreen{background-color:#010914;background-image:radial-gradient(ellipse at 49% 64%,rgba(0,174,255,.26),transparent 31%),radial-gradient(ellipse at 82% 78%,rgba(0,112,255,.22),transparent 27%),linear-gradient(110deg,#010711 0%,#031426 50%,#010914 100%)}
 #loadingScreen:after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.24;background-image:radial-gradient(circle,rgba(0,157,255,.8) 1px,transparent 1.8px);background-size:7px 7px;mask-image:linear-gradient(90deg,transparent 18%,#000 38%,#000 72%,transparent 92%)}
