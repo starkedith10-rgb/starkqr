@@ -71,7 +71,7 @@ body{overflow-x:hidden;}
 .hud-status-row .status-check{width:25px;height:25px;border:2px solid #00caff;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 0 10px rgba(0,195,255,.45)}
 .hud-progress{width:min(660px,48vw);margin:0 auto 1vh;padding:12px 24px 10px;border:2px solid rgba(0,190,255,.68);border-radius:3px 20px 3px 20px;background:rgba(2,19,35,.9);box-shadow:0 0 28px rgba(0,153,255,.2),inset 0 0 18px rgba(0,157,255,.08);text-align:center}
 .hud-progress-heading{display:flex;justify-content:center;align-items:center;gap:12px;font-size:clamp(13px,1.5vw,22px);font-style:italic;font-weight:800;letter-spacing:1px;color:#eaf9ff}
-.hud-progress-heading strong{display:none}
+.hud-progress-heading strong{display:none}.hud-progress-percent{display:block;margin-top:3px;font-size:clamp(22px,2.4vw,38px);line-height:1;color:#00d7ff;text-shadow:0 0 14px rgba(0,200,255,.7)}
 .hud-progress-track{height:clamp(17px,3.3vh,34px);margin:9px 0 5px;padding:3px;border:2px solid rgba(0,193,255,.8);border-radius:9px;background:#03101d;overflow:hidden;box-shadow:0 0 12px rgba(0,185,255,.2)}
 .loading-bar{width:0;height:100%;border-radius:6px;background:linear-gradient(90deg,#087eff,#00d8ff,#a4fbff);box-shadow:0 0 16px #00caff;transition:width .12s linear}
 .hud-progress-foot{display:none}
@@ -593,8 +593,9 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
     </div>
 
     <section class="hud-progress">
-        <div class="hud-progress-heading"><span id="loadingMessage">INITIALIZING DASHBOARD...</span><strong id="loadingPercent">0%</strong></div>
+        <div class="hud-progress-heading"><span id="loadingMessage">INITIALIZING DASHBOARD...</span></div>
         <div class="hud-progress-track"><div id="loadingBar" class="loading-bar"></div></div>
+        <strong id="loadingPercent" class="hud-progress-percent">0%</strong>
         <div class="hud-progress-foot"><span>STARK QR SECURE CONTROL CENTER</span><span>W2R / R2W / SRN</span></div>
     </section>
     <footer class="hud-footer"><span>////</span> STARK QR　•　SHARATH <span>////</span></footer>
@@ -1025,9 +1026,9 @@ let refreshInterval = null;
             document.getElementById("loadStep4").innerText = "✓ Complete";
             document.getElementById("loadStep5").innerText = "✓ Complete";
             document.getElementById("loadStep6").innerText = "✓ Complete";
-            document.getElementById("loadStep4").className = "pending";
-            document.getElementById("loadStep5").className = "pending";
-            document.getElementById("loadStep6").className = "pending";
+            document.getElementById("loadStep4").className = "complete";
+            document.getElementById("loadStep5").className = "complete";
+            document.getElementById("loadStep6").className = "complete";
             setTimeout(function(){
                 document.getElementById("loadingScreen").style.display = "none";
                 document.getElementById("dashboard").style.display = "block";
