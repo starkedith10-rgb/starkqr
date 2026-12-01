@@ -593,6 +593,69 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
  .hud-footer{letter-spacing:2px}
 }
 
+
+/* MOBILE RING TUNING — larger, sharper layered scanner on phones */
+@media (max-width:650px){
+  .hud-main{
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(245px,1fr) auto;
+    align-items:center;
+    gap:2px;
+  }
+  .hud-center{min-height:245px;overflow:visible}
+  .hud-ai{
+    width:min(74vw,320px);
+    height:auto;
+    max-height:none;
+    aspect-ratio:1 / 1;
+    flex:0 0 auto;
+    margin:0 auto;
+  }
+  .hud-ai:before{
+    inset:0;
+    background:conic-gradient(from -90deg,
+      transparent 0deg 7deg,#00dfff 8deg 11deg,transparent 12deg 34deg,
+      #00aaff 35deg 39deg,transparent 40deg 67deg,
+      #00dfff 68deg 72deg,transparent 73deg 105deg,
+      #00aaff 106deg 111deg,transparent 112deg 157deg,
+      #00dfff 158deg 164deg,transparent 165deg 207deg,
+      #00aaff 208deg 213deg,transparent 214deg 250deg,
+      #00dfff 251deg 257deg,transparent 258deg 300deg,
+      #00aaff 301deg 307deg,transparent 308deg 360deg);
+    -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 2px));
+    mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 2px));
+    filter:drop-shadow(0 0 8px #008fff);
+  }
+  .hud-ai:after{
+    inset:4%;
+    background:repeating-conic-gradient(from -90deg,rgba(0,213,255,.95) 0deg .55deg,transparent .8deg 3deg);
+    -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1px));
+    mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1px));
+    opacity:.9;
+  }
+  .orbit-one{inset:6%;border-width:2px}
+  .orbit-two{inset:12%;border-width:6px}
+  .orbit-three{inset:18%;border:1px dashed rgba(75,207,255,.95)}
+  .orbit-four{inset:23%;border-width:3px}
+  .ai-core{width:51%;height:51%;gap:5px;outline:1px solid rgba(0,190,255,.35);outline-offset:7px}
+  #loadingQR{width:clamp(48px,13vw,60px);height:clamp(48px,13vw,60px);padding:3px;border-width:3px}
+  .ai-core span{font-size:clamp(19px,5.5vw,23px)}
+  .ai-core small{font-size:8px;letter-spacing:1.5px}
+  .ai-caption{bottom:12%}
+  .hud-floor{height:8%;bottom:0}
+}
+@media (max-width:650px) and (max-height:700px){
+  .hud-main{grid-template-rows:minmax(205px,1fr) auto}
+  .hud-center{min-height:205px}
+  .hud-ai{width:min(65vw,250px)}
+}
+@media (max-width:650px) and (orientation:landscape){
+  .hud-main{grid-template-columns:minmax(0,1fr) minmax(180px,.8fr);grid-template-rows:1fr;gap:8px}
+  .hud-center{min-height:0}
+  .hud-ai{width:min(42vh,230px)}
+  .hud-right{align-self:center}
+}
+
 </style>
 
 <!-- STARK QR: basic source-view deterrent (not a security boundary) -->
