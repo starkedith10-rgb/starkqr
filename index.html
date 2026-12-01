@@ -66,6 +66,25 @@ body{overflow-x:hidden;}
 @media(max-width:760px){#loadingScreen{padding:22px 24px 16px}.hud-tagline{display:none}.hud-main{grid-template-columns:1fr;gap:8px;margin:5px auto}.hud-ai{min-height:250px;width:min(75vw,310px)}.hud-status{padding:16px 18px}.hud-status h2{font-size:14px;margin-bottom:8px}.hud-status-row{padding:8px 0;font-size:11px}.hud-progress{width:100%;padding:13px 15px}.hud-footer{font-size:11px;letter-spacing:3px}}
 @media(max-width:420px){#loadingScreen{padding:20px 18px 12px}.hud-brand small{font-size:8px;letter-spacing:1.4px}.hud-ai{min-height:205px;width:min(68vw,250px)}.ai-caption strong{font-size:15px}.hud-status-row{grid-template-columns:18px 1fr auto;gap:7px}.hud-status-row b{font-size:8px}.hud-progress-heading{font-size:9px}.hud-progress-heading strong{font-size:18px}.hud-progress-foot{font-size:7px}.hud-footer{gap:10px;font-size:10px;letter-spacing:2px}}
 
+
+/* HOLOGRAPHIC SCANNER DETAILS — visual-only enhancement */
+.hud-ai{isolation:isolate}
+.hud-ai:before{content:"";position:absolute;inset:2%;border-radius:50%;z-index:0;pointer-events:none;background:conic-gradient(from 0deg,transparent 0 72%,rgba(0,220,255,.16) 78%,rgba(0,220,255,.72) 80%,transparent 86% 100%);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1px));mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1px));animation:hudSpin 7s linear infinite}
+.hud-ai:after{content:"";position:absolute;inset:12%;border-radius:50%;z-index:0;pointer-events:none;background:linear-gradient(180deg,transparent 46%,rgba(0,214,255,.22) 49%,rgba(0,214,255,.72) 50%,rgba(0,214,255,.12) 51%,transparent 55%);filter:drop-shadow(0 0 8px rgba(0,208,255,.75));animation:hudScan 4.5s ease-in-out infinite}
+.ai-orbit{z-index:1}
+.ai-core{position:relative;z-index:2;overflow:hidden}
+.ai-core:after{content:"";position:absolute;left:-30%;right:-30%;height:2px;top:-10%;background:linear-gradient(90deg,transparent,#8af5ff,transparent);box-shadow:0 0 14px #00caff;animation:hudCoreScan 3.2s ease-in-out infinite}
+.ai-caption{z-index:3}
+.hud-status{backdrop-filter:blur(8px)}
+.hud-status-row i{filter:drop-shadow(0 0 5px rgba(0,204,255,.45))}
+.hud-progress{position:relative;overflow:hidden}
+.hud-progress:before{content:"";position:absolute;left:0;top:0;width:22%;height:1px;background:#70edff;box-shadow:0 0 12px #00caff;animation:hudProgressSweep 3s ease-in-out infinite}
+.hud-footer{ text-shadow:0 0 12px rgba(0,207,255,.45)}
+@keyframes hudScan{0%,100%{transform:rotate(-28deg);opacity:.45}50%{transform:rotate(28deg);opacity:1}}
+@keyframes hudCoreScan{0%{top:-10%;opacity:0}15%{opacity:1}85%{opacity:1}100%{top:110%;opacity:0}}
+@keyframes hudProgressSweep{0%{left:-22%}100%{left:100%}}
+@media(prefers-reduced-motion:reduce){.orbit-one,.orbit-two,.orbit-three,.hud-ai:before,.hud-ai:after,.ai-core:after,.hud-progress:before{animation:none}}
+
 #dashboard{
     display:none;
     min-height:100vh;
