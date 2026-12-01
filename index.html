@@ -27,53 +27,44 @@ html,body{
 
 body{overflow-x:hidden;}
 
-#loadingScreen{
-    position:fixed;
-    inset:0;
-    background:radial-gradient(circle at center,#12345a 0%,#07111f 45%,#020812 100%);
-    display:flex;
-    flex-direction:column;
-    justify-content:center;
-    align-items:center;
-    z-index:999999;
-}
-
-.loading-logo{
-    font-size:46px;
-    font-weight:900;
-    letter-spacing:6px;
-    color:#52b7ff;
-    text-shadow:0 0 10px #168cff,0 0 25px rgba(22,140,255,.7);
-}
-
-.loading-subtitle{
-    margin-top:12px;
-    font-size:13px;
-    letter-spacing:3px;
-    color:#8fb9d9;
-}
-
-.loading-bar-container{
-    width:280px;
-    height:6px;
-    margin-top:28px;
-    background:#17283b;
-    border-radius:20px;
-    overflow:hidden;
-}
-
-.loading-bar{
-    width:0%;
-    height:100%;
-    background:linear-gradient(90deg,#006eff,#00c6ff);
-    transition:width .08s linear;
-}
-
-.loading-percent{
-    margin-top:12px;
-    color:#67c7ff;
-    font-size:13px;
-}
+/* FUTURISTIC STARK QR INITIALIZATION HUD */
+#loadingScreen{position:fixed;inset:0;z-index:999999;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:28px 5.2vw 20px;background:radial-gradient(ellipse at 50% 48%,rgba(0,111,190,.22),transparent 37%),radial-gradient(circle at 15% 85%,rgba(0,195,255,.09),transparent 28%),linear-gradient(145deg,#020914,#06172a 55%,#010711);color:#eaf8ff}
+#loadingScreen:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.2;background-image:linear-gradient(rgba(28,164,255,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(28,164,255,.12) 1px,transparent 1px);background-size:48px 48px;mask-image:linear-gradient(transparent,#000 18%,#000 82%,transparent)}
+.hud-frame{position:absolute;inset:14px;border:1px solid rgba(0,190,255,.35);clip-path:polygon(0 0,11% 0,12% 1%,38% 1%,39% 0,61% 0,62% 1%,88% 1%,89% 0,100% 0,100% 100%,89% 100%,88% 99%,62% 99%,61% 100%,39% 100%,38% 99%,12% 99%,11% 100%,0 100%);box-shadow:inset 0 0 35px rgba(0,158,255,.08),0 0 22px rgba(0,158,255,.08);pointer-events:none}
+.hud-top,.hud-main,.hud-progress,.hud-footer{position:relative;z-index:1}
+.hud-top{display:flex;align-items:flex-start;justify-content:space-between;gap:20px}
+.hud-brand{font-size:clamp(27px,4vw,48px);font-weight:900;letter-spacing:2px;text-shadow:0 0 22px rgba(0,174,255,.35)}
+.hud-brand span{color:#f2f8ff}.hud-brand b{color:#00caff}
+.hud-brand small{display:block;margin-top:5px;font-size:11px;letter-spacing:2.4px;color:#9cc9e5}
+.hud-tagline{padding-top:10px;color:#9edcf5;font-size:11px;letter-spacing:2px;text-align:right}
+.hud-main{flex:1;display:grid;grid-template-columns:minmax(220px,1fr) minmax(280px,.92fr);align-items:center;gap:5vw;max-width:1200px;width:100%;margin:12px auto}
+.hud-ai{position:relative;display:flex;align-items:center;justify-content:center;min-height:390px;aspect-ratio:1;max-height:520px;margin:auto;width:min(100%,500px)}
+.ai-orbit{position:absolute;border:1px solid rgba(0,190,255,.6);border-radius:50%;box-shadow:0 0 18px rgba(0,175,255,.13),inset 0 0 18px rgba(0,175,255,.08)}
+.orbit-one{inset:7%;border-style:dashed;animation:hudSpin 28s linear infinite}
+.orbit-two{inset:16%;border-width:3px;border-color:rgba(0,196,255,.75) transparent rgba(0,196,255,.75) transparent;animation:hudSpin 12s linear infinite reverse}
+.orbit-three{inset:25%;border-style:dotted;animation:hudSpin 20s linear infinite}
+.ai-core{width:43%;height:43%;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(circle,#0d4773,#06182d 70%);border:1px solid #00caff;box-shadow:0 0 28px rgba(0,192,255,.4),inset 0 0 30px rgba(0,192,255,.2);color:#f3fbff;text-align:center;font-weight:900;letter-spacing:2px}
+.ai-core i{font-size:clamp(34px,5vw,58px);color:#00d5ff;text-shadow:0 0 18px #00bfff}
+.ai-core span{font-size:clamp(15px,2vw,22px);line-height:1.05}
+.ai-caption{position:absolute;bottom:2%;display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center}
+.ai-caption strong{font-size:19px;letter-spacing:3px;color:#31d7ff;text-shadow:0 0 12px rgba(0,196,255,.6)}
+.ai-caption span{font-size:9px;letter-spacing:2px;color:#91bad6}
+.hud-status{padding:22px 24px;border:1px solid rgba(0,190,255,.48);background:linear-gradient(145deg,rgba(5,31,53,.88),rgba(2,13,26,.86));box-shadow:0 0 30px rgba(0,153,255,.1),inset 0 0 22px rgba(0,157,255,.06);clip-path:polygon(0 0,94% 0,100% 9%,100% 100%,6% 100%,0 91%)}
+.hud-status h2{margin-bottom:18px;padding-bottom:13px;border-bottom:1px solid rgba(0,190,255,.35);font-size:17px;letter-spacing:1.5px;color:#e9f9ff}
+.hud-live-dot{display:inline-block;width:9px;height:9px;margin-right:9px;border-radius:50%;background:#00e6ff;box-shadow:0 0 12px #00dfff;animation:hudPulse 1.4s infinite}
+.hud-status-row{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:10px;padding:11px 0;color:#c7e4f5;font-size:13px;border-bottom:1px solid rgba(93,174,220,.1)}
+.hud-status-row:last-child{border:0}.hud-status-row i{color:#00d4ff}.hud-status-row b{font-size:10px;letter-spacing:.8px;color:#36e9a0;white-space:nowrap}.hud-status-row #loadStep3{color:#00d9ff}.hud-status-row #loadStep4{color:#91a9bd}
+.hud-progress{width:min(680px,90%);margin:0 auto 12px;padding:17px 22px;border:1px solid rgba(0,190,255,.5);background:rgba(2,19,35,.82);box-shadow:0 0 28px rgba(0,153,255,.12)}
+.hud-progress-heading,.hud-progress-foot{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.hud-progress-heading{font-size:12px;letter-spacing:1.5px;color:#c9eaff}.hud-progress-heading strong{font-size:22px;color:#00d7ff}
+.hud-progress-track{height:13px;margin:12px 0 10px;padding:2px;border:1px solid rgba(0,193,255,.65);border-radius:20px;background:#03101d;overflow:hidden}
+.loading-bar{width:0;height:100%;border-radius:20px;background:linear-gradient(90deg,#087eff,#00d8ff,#8bf4ff);box-shadow:0 0 14px #00caff;transition:width .12s linear}
+.hud-progress-foot{font-size:9px;letter-spacing:1.5px;color:#668eaa}
+.hud-footer{display:flex;justify-content:center;align-items:center;gap:18px;padding:13px 0 2px;color:#00cfff;font-size:13px;font-weight:800;letter-spacing:5px;text-align:center}
+.hud-footer span{color:#087db9;letter-spacing:2px}
+@keyframes hudSpin{to{transform:rotate(360deg)}}@keyframes hudPulse{50%{opacity:.35;box-shadow:0 0 3px #00dfff}}
+@media(max-width:760px){#loadingScreen{padding:22px 24px 16px}.hud-tagline{display:none}.hud-main{grid-template-columns:1fr;gap:8px;margin:5px auto}.hud-ai{min-height:250px;width:min(75vw,310px)}.hud-status{padding:16px 18px}.hud-status h2{font-size:14px;margin-bottom:8px}.hud-status-row{padding:8px 0;font-size:11px}.hud-progress{width:100%;padding:13px 15px}.hud-footer{font-size:11px;letter-spacing:3px}}
+@media(max-width:420px){#loadingScreen{padding:20px 18px 12px}.hud-brand small{font-size:8px;letter-spacing:1.4px}.hud-ai{min-height:205px;width:min(68vw,250px)}.ai-caption strong{font-size:15px}.hud-status-row{grid-template-columns:18px 1fr auto;gap:7px}.hud-status-row b{font-size:8px}.hud-progress-heading{font-size:9px}.hud-progress-heading strong{font-size:18px}.hud-progress-foot{font-size:7px}.hud-footer{gap:10px;font-size:10px;letter-spacing:2px}}
 
 #dashboard{
     display:none;
@@ -509,13 +500,32 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
 
 <body>
 
-<div id="loadingScreen">
-    <div class="loading-logo">STARK QR</div>
-    <div class="loading-subtitle">CONTROL CENTER</div>
-    <div class="loading-bar-container">
-        <div id="loadingBar" class="loading-bar"></div>
-    </div>
-    <div id="loadingPercent" class="loading-percent">0%</div>
+<div id="loadingScreen" aria-live="polite">
+    <div class="hud-frame"></div>
+    <header class="hud-top">
+        <div class="hud-brand"><span>STARK</span> <b>QR</b><small>W2R • R2W • SRN CONTROL CENTER</small></div>
+        <div class="hud-tagline">SMART SCANNING. SMARTER OPERATIONS.</div>
+    </header>
+    <main class="hud-main">
+        <section class="hud-ai">
+            <div class="ai-orbit orbit-one"></div><div class="ai-orbit orbit-two"></div><div class="ai-orbit orbit-three"></div>
+            <div class="ai-core"><i class="fa fa-qrcode"></i><span>STARK<br>QR</span></div>
+            <div class="ai-caption"><strong>SHARATH AI</strong><span>CONTROL SYSTEM INITIALIZING</span></div>
+        </section>
+        <section class="hud-status">
+            <h2><span class="hud-live-dot"></span> SYSTEM INITIALIZATION</h2>
+            <div class="hud-status-row"><i class="fa fa-circle-check"></i><span>Operator session</span><b>VERIFIED</b></div>
+            <div class="hud-status-row"><i class="fa fa-circle-check"></i><span>Control center interface</span><b>READY</b></div>
+            <div class="hud-status-row"><i class="fa fa-spinner fa-spin"></i><span>Preparing dashboard</span><b id="loadStep3">IN PROGRESS</b></div>
+            <div class="hud-status-row"><i class="fa fa-clock"></i><span>Live data refresh</span><b id="loadStep4">STARTING NEXT</b></div>
+        </section>
+    </main>
+    <section class="hud-progress">
+        <div class="hud-progress-heading"><span id="loadingMessage">INITIALIZING STARK QR...</span><strong id="loadingPercent">0%</strong></div>
+        <div class="hud-progress-track"><div id="loadingBar" class="loading-bar"></div></div>
+        <div class="hud-progress-foot"><span>SECURE CONTROL CENTER</span><span>W2R / R2W / SRN</span></div>
+    </section>
+    <footer class="hud-footer"><span>////</span> STARK QR <b>•</b> SHARATH <span>////</span></footer>
 </div>
 
 <div id="dashboard">
@@ -919,25 +929,34 @@ let refreshInterval = null;
     }
 
     let percent = 0;
+    const loadingBar = document.getElementById("loadingBar");
+    const loadingPercent = document.getElementById("loadingPercent");
+    const loadingMessage = document.getElementById("loadingMessage");
+    const stages = [
+        {at:0,message:"VERIFYING OPERATOR SESSION..."},
+        {at:28,message:"PREPARING CONTROL CENTER..."},
+        {at:58,message:"INITIALIZING W2R / R2W / SRN..."},
+        {at:84,message:"LAUNCHING DASHBOARD..."}
+    ];
 
     const loadingTimer = setInterval(function(){
+        percent = Math.min(100,percent + 2);
+        loadingBar.style.width = percent + "%";
+        loadingPercent.innerText = percent + "%";
 
-        percent += 2;
-        if(percent > 100) percent = 100;
-
-        document.getElementById("loadingBar").style.width = percent + "%";
-        document.getElementById("loadingPercent").innerText = percent + "%";
+        const stage = stages.slice().reverse().find(item => percent >= item.at);
+        if(stage) loadingMessage.innerText = stage.message;
 
         if(percent >= 100){
             clearInterval(loadingTimer);
-
+            document.getElementById("loadStep3").innerText = "STARTED";
+            document.getElementById("loadStep4").innerText = "CONNECTING";
             setTimeout(function(){
                 document.getElementById("loadingScreen").style.display = "none";
                 document.getElementById("dashboard").style.display = "block";
                 initializeDashboard(user);
-            },300);
+            },350);
         }
-
     },25);
 
 })();
