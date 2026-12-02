@@ -657,6 +657,30 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
 }
 
 
+
+/* SIMPLE STARK QR LOADING SCREEN */
+#loadingScreen{position:fixed;inset:0;z-index:999999;display:flex;align-items:center;justify-content:center;overflow:auto;padding:24px;background:radial-gradient(ellipse at center,#0b2b4c 0%,#061525 48%,#020914 100%);color:#eaf6ff}
+#loadingScreen .simple-loader-card{width:min(520px,94vw);padding:34px 38px 24px;text-align:center;border:1px solid rgba(0,195,255,.35);border-radius:18px;background:rgba(3,16,31,.88);box-shadow:0 0 45px rgba(0,160,255,.13),inset 0 0 30px rgba(0,145,255,.05)}
+.simple-brand{font-size:clamp(38px,7vw,54px);font-weight:900;letter-spacing:2px;color:#f3f8ff}
+.simple-brand span{color:#00caff}
+.simple-subtitle{margin-top:7px;font-size:11px;letter-spacing:2.2px;color:#8cb6d4}
+.simple-spinner{width:82px;height:82px;margin:30px auto 22px;border:4px solid rgba(0,190,255,.16);border-top-color:#00d5ff;border-right-color:#168bff;border-radius:50%;animation:simpleSpin 1s linear infinite;position:relative}
+.simple-spinner:after{content:"";position:absolute;inset:12px;border:2px solid rgba(0,205,255,.24);border-bottom-color:#00d5ff;border-radius:50%;animation:simpleSpin .7s linear infinite reverse}
+@keyframes simpleSpin{to{transform:rotate(360deg)}}
+.simple-loading-title{font-size:12px;font-weight:800;letter-spacing:2px;color:#c7f5ff}
+.simple-progress-track{height:7px;margin:15px 0 7px;border-radius:10px;background:#10283d;overflow:hidden}
+.simple-progress-bar{width:0;height:100%;border-radius:10px;background:linear-gradient(90deg,#087dff,#00d9ff);box-shadow:0 0 12px #00bfff;transition:width .12s linear}
+.simple-progress-percent{font-size:13px;font-weight:800;color:#00d5ff;text-align:right}
+.simple-status-list{margin-top:23px;padding-top:15px;border-top:1px solid rgba(100,180,220,.16);text-align:left}
+.simple-status-list>div{display:grid;grid-template-columns:18px 1fr auto;gap:8px;align-items:center;padding:7px 0;font-size:12px;color:#65e7b2}
+.simple-status-list span{color:#d4e7f5}
+.simple-status-list b{font-size:11px;font-weight:600;color:#7f9bb1}
+.simple-status-list b.working{color:#00d5ff}
+.simple-status-list b.complete{color:#65e7b2}
+.simple-footer{margin-top:22px;font-size:11px;font-weight:800;letter-spacing:3px;color:#91aec5}
+.simple-footer span{color:#00caff}
+@media(max-width:480px){#loadingScreen{padding:14px}.simple-loader-card{padding:26px 20px 20px}.simple-spinner{margin:23px auto 18px}.simple-status-list>div{font-size:11px}}
+
 </style>
 
 <!-- STARK QR: basic source-view deterrent (not a security boundary) -->
@@ -680,86 +704,23 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
 <body>
 
 <div id="loadingScreen" aria-live="polite">
-    <div class="hud-frame"></div>
-    <header class="hud-top">
-        <div class="hud-brand"><span>STARK</span> <b>QR</b><small>W2R • R2W • SRN CONTROL CENTER</small></div>
-        <div class="hud-tagline">SMART SCANNING. SMARTER OPERATIONS.　////</div>
-    </header>
-
-    <main class="hud-main">
-        <section class="hud-left">
-            <div class="jarvis-portrait" aria-hidden="true">
-                <svg viewBox="0 0 420 500" role="img">
-                    <defs>
-                        <linearGradient id="helmetGlow" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#39eaff"/><stop offset=".48" stop-color="#087dce"/><stop offset="1" stop-color="#031b3d"/></linearGradient>
-                        <radialGradient id="helmetFill"><stop stop-color="#0b3b68" stop-opacity=".55"/><stop offset="1" stop-color="#020d20" stop-opacity=".96"/></radialGradient>
-                        <filter id="blueGlow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-                    </defs>
-                    <g fill="url(#helmetFill)" stroke="url(#helmetGlow)" stroke-width="2.2" filter="url(#blueGlow)">
-                        <path d="M104 430 71 354 54 276 67 188 112 112 184 66 266 74 326 126 353 205 346 294 315 367 275 419 207 450Z"/>
-                        <path d="M115 179 139 111 194 82 259 92 307 139 327 208 315 265 280 304 224 327 156 306 112 265 93 220Z"/>
-                        <path d="M113 183 151 139 203 126 248 140 286 179 295 231 275 277 232 304 171 292 132 260 105 222Z" fill="none"/>
-                        <path d="M113 181 79 209 69 263 100 302 137 307 159 283 143 239Z"/>
-                        <path d="M291 174 338 193 353 242 334 292 300 312 276 282 292 237Z"/>
-                        <path d="M145 307 167 355 215 375 263 355 282 310 258 290 211 312 166 290Z"/>
-                        <path d="M170 356 160 419 211 462 270 423 259 357 215 377Z"/>
-                        <path d="M83 355 32 390 15 468 116 468 151 419 145 357Z"/>
-                        <path d="M282 354 329 379 391 461 285 468 260 422Z"/>
-                    </g>
-                    <g fill="none" stroke="#24cfff" stroke-width="1.2" opacity=".8">
-                        <path d="M112 182 156 154 204 144 253 158 287 190M99 222 145 239 182 255 233 254 289 233M130 267 173 292 225 303 273 278M163 354 210 374 263 354M188 96 181 144 193 191 183 244 211 312 214 375"/>
-                        <path d="M76 275 111 302 139 348 123 399M327 205 298 245 310 298 282 349 300 407"/>
-                        <path d="M95 191 139 124 190 94 255 103 303 149 328 208" stroke-dasharray="3 7"/>
-                    </g>
-                    <path d="M113 221 165 205 197 218 167 241 124 240Z" fill="#1beaff" filter="url(#blueGlow)"/>
-                    <path d="M244 215 290 204 315 221 286 243 248 239Z" fill="#1beaff" filter="url(#blueGlow)"/>
-                    <path d="M172 274 215 286 259 270 246 309 210 324 182 306Z" fill="#03172d" stroke="#13bff5" stroke-width="2"/>
-                    <path d="M207 328 232 328 223 342 207 342Z" fill="#00bfff"/>
-                    <g fill="none" stroke="#3edfff" opacity=".55"><path d="M35 440h90l22-18M280 421l29 28h77M20 315h44M346 315h52"/></g>
-                </svg>
-            </div>
-            <div class="jarvis-card"><strong>J.A.R.V.I.S.</strong><span>Initializing STARK QR System...</span></div>
-            <div class="jarvis-quote">“Systems online.<br>Let's get to work.”<small>— J.A.R.V.I.S.</small></div>
-            <div class="hud-mini-icons" aria-hidden="true"><i class="fa fa-signal"></i><i class="fa fa-gear"></i><i class="fa fa-shield-halved"></i><i class="fa fa-wifi"></i></div>
-        </section>
-
-        <section class="hud-center">
-            <div class="hud-ai">
-                <div class="ai-orbit orbit-one"></div><div class="ai-orbit orbit-two"></div><div class="ai-orbit orbit-three"></div><div class="ai-orbit orbit-four"></div>
-                <div class="ai-core"><div id="loadingQR" aria-label="STARK QR system code"></div><span>STARK <b style="color:#00caff">QR</b></span><small>W2R • R2W • SRN</small></div>
-                <div class="ai-caption"><strong>STARK QR CONTROL</strong><span>SECURE SYSTEM INITIALIZATION</span></div>
-                <div class="hud-floor"></div>
-            </div>
-        </section>
-
-        <section class="hud-right">
-            <h2><span class="hud-live-dot"></span> LOADING SYSTEMS...</h2>
-            <div class="hud-status-row"><span class="status-check"><i class="fa fa-check"></i></span><span>Checking Login Session</span><b>✓ Complete</b></div>
-            <div class="hud-status-row"><span class="status-check"><i class="fa fa-check"></i></span><span>Connecting to Google Sheets</span><b>✓ Complete</b></div>
-            <div class="hud-status-row"><span class="status-check"><i class="fa fa-spinner fa-spin"></i></span><span>Loading W2R Dashboard</span><b class="working" id="loadStep3">In Progress...</b></div>
-            <div class="hud-status-row"><span class="status-check"><i class="fa fa-clock"></i></span><span>Loading R2W Dashboard</span><b class="pending" id="loadStep4">Pending...</b></div>
-            <div class="hud-status-row"><span class="status-check"><i class="fa fa-clock"></i></span><span>Loading SRN Dashboard</span><b class="pending" id="loadStep5">Pending...</b></div>
-            <div class="hud-status-row"><span class="status-check"><i class="fa fa-clock"></i></span><span>Preparing Analytics</span><b class="pending" id="loadStep6">Pending...</b></div>
-        </section>
-    </main>
-
-    <div class="hud-worldmap" aria-hidden="true">
-        <svg viewBox="0 0 520 210" fill="none">
-            <g fill="#087edb" opacity=".58">
-                <path d="m31 42 33-20 45 7 23 22-13 20-35 5-10 29-28-5-8-25-25-9zM100 110l28-18 34 9 17 32-15 40-26 17-20-32-23-17zM212 35l40-19 47 9 18 24-16 18-42-4-23 18-31-17zM246 89l38-18 41 12 24 32-17 39-35 18-32-24-27-31zM348 43l45-19 59 12 27 27-19 22-44-6-30 19-37-18zM390 125l29-12 41 17 13 34-35 22-38-20z"/>
-            </g>
-            <g stroke="#08bfff" stroke-width="1.3" opacity=".65"><path d="M54 56 145 60 265 38 370 54 455 64M120 132 260 102 421 143M75 34 130 145 260 38 390 143 455 64"/></g>
-            <g fill="#9cefff"><circle cx="54" cy="56" r="3"/><circle cx="145" cy="60" r="3"/><circle cx="265" cy="38" r="3"/><circle cx="370" cy="54" r="3"/><circle cx="455" cy="64" r="3"/><circle cx="120" cy="132" r="3"/><circle cx="260" cy="102" r="3"/><circle cx="421" cy="143" r="3"/></g>
-        </svg>
+    <div class="simple-loader-card">
+        <div class="simple-brand">STARK <span>QR</span></div>
+        <div class="simple-subtitle">W2R • R2W • SRN CONTROL CENTER</div>
+        <div class="simple-spinner" aria-hidden="true"><div></div></div>
+        <div class="simple-loading-title" id="loadingMessage">INITIALIZING DASHBOARD...</div>
+        <div class="simple-progress-track"><div id="loadingBar" class="simple-progress-bar"></div></div>
+        <div class="simple-progress-percent" id="loadingPercent">0%</div>
+        <div class="simple-status-list">
+            <div>✓ <span>Checking Login Session</span><b>Complete</b></div>
+            <div>✓ <span>Connecting to Google Sheets</span><b>Complete</b></div>
+            <div>◌ <span>Loading W2R Dashboard</span><b class="working" id="loadStep3">In Progress...</b></div>
+            <div>◷ <span>Loading R2W Dashboard</span><b class="pending" id="loadStep4">Pending...</b></div>
+            <div>◷ <span>Loading SRN Dashboard</span><b class="pending" id="loadStep5">Pending...</b></div>
+            <div>◷ <span>Preparing Analytics</span><b class="pending" id="loadStep6">Pending...</b></div>
+        </div>
+        <div class="simple-footer">STARK QR <span>•</span> SHARATH</div>
     </div>
-
-    <section class="hud-progress">
-        <div class="hud-progress-heading"><span id="loadingMessage">INITIALIZING DASHBOARD...</span></div>
-        <div class="hud-progress-track"><div id="loadingBar" class="loading-bar"></div></div>
-        <strong id="loadingPercent" class="hud-progress-percent">0%</strong>
-        <div class="hud-progress-foot"><span>STARK QR SECURE CONTROL CENTER</span><span>W2R / R2W / SRN</span></div>
-    </section>
-    <footer class="hud-footer"><span>////</span> STARK QR　•　SHARATH <span>////</span></footer>
 </div>
 
 <div id="dashboard">
@@ -1179,7 +1140,7 @@ let refreshInterval = null;
     ];
 
     const loadingTimer = setInterval(function(){
-        percent = Math.min(100,percent + 2);
+        percent = Math.min(100,percent + 1);
         loadingBar.style.width = percent + "%";
         loadingPercent.innerText = percent + "%";
 
@@ -1201,7 +1162,7 @@ let refreshInterval = null;
                 initializeDashboard(user);
             },350);
         }
-    },25);
+    },30);
 
 })();
 
