@@ -656,6 +656,18 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
   .hud-right{align-self:center}
 }
 
+
+/* APPROVED INITIALIZATION ARTWORK — use the uploaded reference image as the exact loading screen.
+   The existing dashboard markup and data/scanner logic remain untouched. */
+#loadingScreen{
+  background-image:url("Stark QR Dashboard Initialization.png") !important;
+  background-position:center center !important;
+  background-repeat:no-repeat !important;
+  background-size:contain !important;
+  background-color:#010914 !important;
+}
+#loadingScreen > *{display:none !important;}
+
 </style>
 
 <!-- STARK QR: basic source-view deterrent (not a security boundary) -->
