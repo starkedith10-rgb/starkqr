@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "server.js"
+      - "jarvis-language.js"
       - "package.json"
       - ".github/workflows/jarvis-node-check.yml"
 
@@ -15,8 +16,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 20
       - name: Check JavaScript syntax
-        run: node --check server.js
+        run: npm run check
       - name: Validate package.json
         run: node -e "JSON.parse(require('fs').readFileSync('package.json', 'utf8')); console.log('package.json is valid')"
