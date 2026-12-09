@@ -1269,8 +1269,9 @@ async function handleTelegramCommand(message) {
       "No-activity alert threshold: " + monitorIdleMinutes + " minutes",
       "Repeated-error threshold: " + monitorErrorThreshold + " errors / " + monitorErrorWindowMinutes + " minutes",
       "Tracked operators: " + monitorState.operators.size,
+      "Database persistence: " + (!monitorPool ? "NOT CONFIGURED" : (monitorDatabaseStatus.connected ? "CONNECTED" : "DISCONNECTED")),
       "Last successful scan event: " + lastScan,
-      "Telemetry endpoint: /api/monitor/event",
+      "Telemetry endpoint: /api/monitor/presence + /api/monitor/event",
       "Render health checks: every 60 seconds while service is running"
     ].join("\n"));
     return;
@@ -1282,7 +1283,11 @@ async function handleTelegramCommand(message) {
     const renderCheck = await fetch(String(renderUrl).replace(/\/+$/, "") + "/healthz", { signal: AbortSignal.timeout(8000) }).then((response) => {
       if (!response.ok) throw new Error("HTTP " + response.status);
       return response.json();
-    }).then(() => "ONLINE").catch((error) => "ERROR — " + String(error.message || error).slice(0, 100));
+    }).then((data) => {
+      const db = data && data.monitoringDatabase;
+      if (!db || !db.configured) return "ONLINE • PostgreSQL not configured";
+      return db.connected ? "ONLINE • PostgreSQL connected" : "ONLINE • PostgreSQL disconnected";
+    }).catch((error) => "ERROR — " + String(error.message || error).slice(0, 100));
     const checks = await Promise.allSettled([
       getAppsScriptModule("dashboard"),
       getAppsScriptModule("r2w-dashboard"),
