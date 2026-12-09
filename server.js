@@ -746,7 +746,7 @@ async function handleTelegramCommand(message) {
   const fromId = message && message.from && message.from.id;
   const chatType = message && message.chat && message.chat.type;
   const rawText = String(message && message.text || "").trim();
-  if (!chatId || !fromId || !rawText.startsWith("/")) return;
+  if (!chatId || !fromId || !rawText) return;
   const command = rawText.split(/\s+/)[0].split("@")[0].toLowerCase();
 
   // Safe setup command: reveals only the sender's own ID in a private chat.
