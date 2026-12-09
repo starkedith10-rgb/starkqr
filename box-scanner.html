@@ -2139,9 +2139,9 @@ function goBack(){
     if (typeof window.addSerial === "function") {
       const originalAddSerial = window.addSerial;
       window.addSerial = function () {
-        const before = Array.isArray(window.scannedRecords) ? window.scannedRecords.length : 0;
+        const before = (typeof scannedRecords !== "undefined" && Array.isArray(scannedRecords)) ? scannedRecords.length : 0;
         const result = originalAddSerial.apply(this, arguments);
-        const after = Array.isArray(window.scannedRecords) ? window.scannedRecords.length : before;
+        const after = (typeof scannedRecords !== "undefined" && Array.isArray(scannedRecords)) ? scannedRecords.length : before;
         if (after > before) {
           lastActivityAt = Date.now();
           sendPresence("SCANNING", true);
