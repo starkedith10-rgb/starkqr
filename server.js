@@ -522,7 +522,10 @@ function getOperatorActivity() {
     if (item.loggedOutAt) status = "LOGGED OUT";
     else if (presenceFresh && item.activityState === "TYPING") status = "TYPING";
     else if (presenceFresh && item.activityState === "SCANNING") status = "SCANNING";
+    else if (presenceFresh && item.activityState === "TYPING") status = "TYPING";
     else if (presenceFresh && item.activityState === "FOCUSED") status = "PAGE ACTIVE";
+    else if (presenceFresh && item.activityState === "IDLE") status = "IDLE";
+    else if (presenceFresh && item.activityState === "PAGE_HIDDEN") status = "PAGE HIDDEN";
     else if (item.lastScanAt && now - item.lastScanAt <= monitorIdleMinutes * 60000) status = "SCANNING";
     else if (ageMs !== null && ageMs <= 45000) status = "PAGE OPEN";
     return {
@@ -534,7 +537,7 @@ function getOperatorActivity() {
       status,
       activityState: item.activityState || "UNKNOWN",
       lastActivityAt: last ? new Date(last).toISOString() : null,
-      idleSeconds: ageMs === null ? null : Math.floor(ageMs / 1000),
+      idleSeconds: item.idleSince ? Math.floor((now - item.idleSince) / 1000) : (ageMs === null ? null : Math.floor(ageMs / 1000)),
       typingSeconds: item.typingSince ? Math.floor((now - item.typingSince) / 1000) : 0,
       minutesSinceActivity: ageMs === null ? null : Math.floor(ageMs / 60000)
     };
