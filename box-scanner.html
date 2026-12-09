@@ -2028,45 +2028,150 @@ function goBack(){
 </script>
 
 
-<!-- Private operational telemetry: records activity state only; never reads or sends field contents. -->
+<!-- Private JARVIS telemetry: activity metadata only; never reads or transmits serial values. -->
 <script>
-(function(){
-  const endpoint="https://starkqr-oq7x.onrender.com/api/monitor/presence";
-  const operator=String(document.getElementById("operator")?.value || document.getElementById("operatorName")?.textContent || sessionStorage.getItem("wms_user") || "").trim();
-  if(!operator || operator==="Loading...") return;
-  const page=(location.pathname.split("/").pop() || "W2R Scanner").slice(0,40);
-  const moduleName="W2R";
-  const serial=document.getElementById("serialInput");
-  let state="FOCUSED", lastSent=0, typingTimer=null, idleTimer=null;
-  function send(next,force){
-    state=next; const now=Date.now(); if(!force && now-lastSent<4000)return; lastSent=now;
-    const payload={operator,module:moduleName,page,state};
-    fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),keepalive:true}).catch(()=>{});
+(function () {
+  function startW2RJarvisMonitor() {
+    if (window.__w2rJarvisMonitorStarted) return;
+    window.__w2rJarvisMonitorStarted = true;
+
+    const endpoint = "https://starkqr-oq7x.onrender.com/api/monitor/presence";
+    const operator = String(
+      window.operatorName ||
+      document.getElementById("operator")?.value ||
+      document.getElementById("operatorName")?.textContent ||
+      sessionStorage.getItem("wms_user") ||
+      ""
+    ).trim();
+
+    if (!operator || operator === "Loading..." || operator === "Unknown") return;
+
+    const serialField = document.getElementById("serialInput");
+    const page = "W2R Scanner";
+    let lastState = "";
+    let lastActivityAt = Date.now();
+    let lastTypingAt = 0;
+    let idleTimer = null;
+
+    function sendPresence(state, force) {
+      if (document.visibilityState === "hidden" && state !== "PAGE_HIDDEN") return;
+      if (!force && state === lastState && state !== "SCANNING") return;
+      lastState = state;
+
+      fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          operator: operator,
+          module: "W2R",
+          page: page,
+          state: state
+        }),
+        keepalive: true
+      }).catch(function () {});
+    }
+
+    function scheduleIdle() {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(function () {
+        if (Date.now() - lastActivityAt >= 60000) {
+          sendPresence("IDLE", true);
+        }
+      }, 60000);
+    }
+
+    function markActivity() {
+      if (document.visibilityState === "hidden") return;
+      lastActivityAt = Date.now();
+      if (Date.now() - lastTypingAt < 4000) {
+        sendPresence("TYPING", true);
+      } else {
+        sendPresence("FOCUSED", true);
+      }
+      scheduleIdle();
+    }
+
+    if (serialField) {
+      serialField.addEventListener("input", function () {
+        lastActivityAt = Date.now();
+        lastTypingAt = lastActivityAt;
+        sendPresence("TYPING", true);
+        scheduleIdle();
+      });
+      serialField.addEventListener("focus", markActivity);
+      serialField.addEventListener("blur", function () {
+        sendPresence("FOCUSED", true);
+      });
+    }
+
+    ["pointerdown", "touchstart", "mousemove"].forEach(function (eventName) {
+      document.addEventListener(eventName, markActivity, { passive: true });
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.target === serialField) {
+        lastActivityAt = Date.now();
+        scheduleIdle();
+        return;
+      }
+      markActivity();
+    });
+
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "hidden") {
+        sendPresence("PAGE_HIDDEN", true);
+      } else {
+        lastActivityAt = Date.now();
+        sendPresence("FOCUSED", true);
+        scheduleIdle();
+      }
+    });
+
+    window.addEventListener("focus", markActivity);
+    window.addEventListener("blur", function () {
+      sendPresence("IDLE", true);
+    });
+    window.addEventListener("pagehide", function () {
+      sendPresence("PAGE_HIDDEN", true);
+    });
+
+    // Mark SCANNING only when addSerial actually adds a record.
+    if (typeof window.addSerial === "function") {
+      const originalAddSerial = window.addSerial;
+      window.addSerial = function () {
+        const before = Array.isArray(window.scannedRecords) ? window.scannedRecords.length : 0;
+        const result = originalAddSerial.apply(this, arguments);
+        const after = Array.isArray(window.scannedRecords) ? window.scannedRecords.length : before;
+        if (after > before) {
+          lastActivityAt = Date.now();
+          sendPresence("SCANNING", true);
+          setTimeout(function () {
+            if (document.visibilityState === "visible") sendPresence("FOCUSED", true);
+          }, 2000);
+        }
+        return result;
+      };
+    }
+
+    sendPresence("FOCUSED", true);
+    scheduleIdle();
+
+    setInterval(function () {
+      if (document.visibilityState === "hidden") {
+        sendPresence("PAGE_HIDDEN", true);
+      } else if (Date.now() - lastActivityAt >= 60000) {
+        sendPresence("IDLE", true);
+      } else {
+        sendPresence(lastState || "FOCUSED", true);
+      }
+    }, 15000);
   }
-  function markActive(){
-    if(document.hidden)return;
-    send(document.activeElement===serial && state==="TYPING"?"TYPING":"FOCUSED",true);
-    clearTimeout(idleTimer);
-    idleTimer=setTimeout(()=>send("IDLE",true),60000);
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", startW2RJarvisMonitor, { once: true });
+  } else {
+    startW2RJarvisMonitor();
   }
-  document.addEventListener("visibilitychange",()=>send(document.hidden?"PAGE_HIDDEN":"FOCUSED",true));
-  window.addEventListener("focus",markActive);
-  window.addEventListener("blur",()=>send("IDLE",true));
-  document.addEventListener("pointerdown",markActive,{passive:true});
-  document.addEventListener("keydown",markActive,{passive:true});
-  if(serial){
-    serial.addEventListener("input",()=>{send("TYPING",true);clearTimeout(typingTimer);clearTimeout(idleTimer);typingTimer=setTimeout(()=>{send("FOCUSED",true);idleTimer=setTimeout(()=>send("IDLE",true),60000)},3500)});
-    serial.addEventListener("focus",markActive);
-    serial.addEventListener("blur",()=>send("FOCUSED",true));
-  }
-  if(typeof window.addSerial==="function"){
-    const originalAddSerial=window.addSerial;
-    window.addSerial=function(){send("SCANNING",true);const result=originalAddSerial.apply(this,arguments);setTimeout(()=>{if(!document.hidden)send("FOCUSED",true)},2500);return result};
-  }
-  send("FOCUSED",true);
-  idleTimer=setTimeout(()=>send("IDLE",true),60000);
-  setInterval(()=>{if(document.hidden)send("PAGE_HIDDEN",true);else send(state, true)},15000);
-  window.addEventListener("pagehide",()=>send("PAGE_HIDDEN",true));
 })();
 </script>
 </body>
