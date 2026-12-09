@@ -707,7 +707,7 @@ async function transcribeJarvisVoice(audioBuffer) {
   form.append("file", new Blob([audioBuffer], { type: "audio/ogg" }), "telegram-voice.ogg");
   const response = await fetch(JARVIS_SPEECH_URL + "/transcribe", {
     method: "POST", headers: { "x-jarvis-speech-secret": JARVIS_SPEECH_SECRET }, body: form,
-    signal: AbortSignal.timeout(120000)
+    signal: AbortSignal.timeout(300000)
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.detail || data.error || "Speech recognition failed (HTTP " + response.status + ")");
