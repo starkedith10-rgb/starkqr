@@ -534,6 +534,7 @@ function getOperatorActivity() {
     const presenceFresh = item.presenceAt && now - item.presenceAt <= 45000;
     let status = "IDLE";
     if (item.loggedOutAt) status = "LOGGED OUT";
+    else if (item.lastScanAt && now - item.lastScanAt <= 10000) status = "SCANNING";
     else if (presenceFresh && item.activityState === "TYPING") status = "TYPING";
     else if (presenceFresh && item.activityState === "SCANNING") status = "SCANNING";
     else if (presenceFresh && item.activityState === "TYPING") status = "TYPING";
