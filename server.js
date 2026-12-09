@@ -15,13 +15,26 @@ const allowedOrigins = (process.env.ALLOWED_ORIGIN || "")
   .map((origin) => origin.trim())
   .filter(Boolean);
 
+function isAllowedOrigin(origin) {
+  if (!origin) return false;
+  if (allowedOrigins.includes(origin)) return true;
+  try {
+    const url = new URL(origin);
+    return url.protocol === "https:" &&
+      (url.hostname === "script.google.com" ||
+       /^[a-z0-9-]+\.googleusercontent\.com$/i.test(url.hostname));
+  } catch (_error) {
+    return false;
+  }
+}
+
 app.disable("x-powered-by");
 app.use(express.json({ limit: "64kb" }));
 
 app.use((req, res, next) => {
   const origin = req.headers.origin;
 
-  if (origin && allowedOrigins.includes(origin)) {
+  if (origin && isAllowedOrigin(origin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
@@ -29,10 +42,10 @@ app.use((req, res, next) => {
   }
 
   if (req.method === "OPTIONS") {
-    return res.sendStatus(origin && allowedOrigins.includes(origin) ? 204 : 403);
+    return res.sendStatus(origin && isAllowedOrigin(origin) ? 204 : 403);
   }
 
-  if (origin && !allowedOrigins.includes(origin)) {
+  if (origin && !isAllowedOrigin(origin)) {
     return res.status(403).json({ success: false, error: "Origin not allowed" });
   }
 
