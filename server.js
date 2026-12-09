@@ -413,6 +413,47 @@ const monitorDatabaseStatus = {
 const persistedPresenceSignatures = new Map();
 let lastDatabaseAttemptAt = 0;
 
+const JARVIS_SHEETS_URL = String(process.env.JARVIS_SHEETS_URL || "").trim();
+const JARVIS_SECRET = String(process.env.JARVIS_SECRET || "").trim();
+const jarvisSheetsStatus = {
+  configured: Boolean(JARVIS_SHEETS_URL && JARVIS_SECRET),
+  connected: false,
+  lastError: null,
+  lastConnectedAt: null
+};
+
+async function postJarvisSheets(type, fields = {}) {
+  if (!jarvisSheetsStatus.configured) return { success: false, error: "Google Sheets connection is not configured" };
+  const response = await fetch(JARVIS_SHEETS_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...fields, type, secret: JARVIS_SECRET }),
+    signal: AbortSignal.timeout(15000)
+  });
+  const body = await response.text();
+  let data;
+  try { data = JSON.parse(body); }
+  catch (_error) { throw new Error("Google Apps Script returned a non-JSON response"); }
+  if (!response.ok || !data.success) throw new Error(data.error || ("Google Sheets API HTTP " + response.status));
+  jarvisSheetsStatus.connected = true;
+  jarvisSheetsStatus.lastError = null;
+  jarvisSheetsStatus.lastConnectedAt = new Date().toISOString();
+  return data;
+}
+
+async function initializeJarvisSheets() {
+  if (!jarvisSheetsStatus.configured) return;
+  const response = await fetch(JARVIS_SHEETS_URL, { signal: AbortSignal.timeout(12000) });
+  const body = await response.json();
+  if (!response.ok || body.success !== true || body.status !== "ONLINE") {
+    throw new Error("Google Sheets API health check failed");
+  }
+  jarvisSheetsStatus.connected = true;
+  jarvisSheetsStatus.lastError = null;
+  jarvisSheetsStatus.lastConnectedAt = new Date().toISOString();
+  console.log("JARVIS Google Sheets database API connected.");
+}
+
 function indiaDateKey(date = new Date()) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit"
@@ -549,7 +590,46 @@ async function saveJarvisSetting(key, value) {
 }
 
 async function persistMonitoringEvent(event, result) {
-  if (!monitorPool || !monitorDatabaseStatus.connected || !result.accepted) return;
+  if (!result.accepted) return;
+  if (jarvisSheetsStatus.configured) {
+    const operator = cleanOperator(event.operator || event.user || event.name);
+    const current = monitorState.operators.get(operator);
+    if (!current) return;
+    const type = String(event.type || event.action || "").toLowerCase().replace(/[ -]/g, "_");
+    const presence = type === "presence";
+    const signature = [event.state || "", event.module || "", event.page || ""].join("|");
+    let eventType = null;
+    if (["scan", "scan_success", "submission_success", "scan_submitted"].includes(type)) eventType = "scan_success";
+    else if (["scan_error", "submission_error", "error"].includes(type)) eventType = "scan_error";
+    else if (["login", "user_login", "session_start"].includes(type)) eventType = "login";
+    else if (["logout", "user_logout", "session_end"].includes(type)) eventType = "logout";
+    else if (["lr_completed", "lr_complete", "completed_lr"].includes(type)) eventType = "lr_completed";
+    else if (presence && persistedPresenceSignatures.get(operator.toLowerCase()) !== signature) {
+      eventType = "presence_" + String(event.state || "focused").toLowerCase();
+      persistedPresenceSignatures.set(operator.toLowerCase(), signature);
+    }
+    const fields = {
+      operator: current.name,
+      module: current.module || "UNKNOWN",
+      page: current.page || "Unknown",
+      state: current.activityState || event.state || "",
+      dailyScanCount: Number(current.scansToday || 0),
+      errorCount: Number(current.errors || 0),
+      idleSeconds: current.idleSince ? Math.floor((Date.now() - current.idleSince) / 1000) : 0,
+      eventType: eventType || type || "monitor_event",
+      details: ""
+    };
+    try {
+      if (presence) await postJarvisSheets("presence", fields);
+      if (eventType) await postJarvisSheets("event", fields);
+    } catch (error) {
+      jarvisSheetsStatus.connected = false;
+      jarvisSheetsStatus.lastError = String(error.message || error).slice(0, 250);
+      console.error("JARVIS Google Sheets persistence failed:", jarvisSheetsStatus.lastError);
+    }
+    return;
+  }
+  if (!monitorPool || !monitorDatabaseStatus.connected) return;
   const operator = cleanOperator(event.operator || event.user || event.name);
   const current = monitorState.operators.get(operator);
   if (!current) return;
@@ -742,7 +822,7 @@ async function recordMonitoringEventInMemory(event) {
 
 async function recordMonitoringEvent(event) {
   const result = await recordMonitoringEventInMemory(event);
-  if (result && result.accepted && monitorPool) {
+  if (result && result.accepted && (monitorPool || jarvisSheetsStatus.configured)) {
     try {
       await persistMonitoringEvent(event, result);
     } catch (error) {
@@ -1269,7 +1349,9 @@ async function handleTelegramCommand(message) {
       "No-activity alert threshold: " + monitorIdleMinutes + " minutes",
       "Repeated-error threshold: " + monitorErrorThreshold + " errors / " + monitorErrorWindowMinutes + " minutes",
       "Tracked operators: " + monitorState.operators.size,
-      "Database persistence: " + (!monitorPool ? "NOT CONFIGURED" : (monitorDatabaseStatus.connected ? "CONNECTED" : "DISCONNECTED")),
+      "Database persistence: " + (jarvisSheetsStatus.configured
+        ? (jarvisSheetsStatus.connected ? "GOOGLE SHEETS CONNECTED" : "GOOGLE SHEETS DISCONNECTED")
+        : (!monitorPool ? "NOT CONFIGURED" : (monitorDatabaseStatus.connected ? "POSTGRESQL CONNECTED" : "POSTGRESQL DISCONNECTED"))),
       "Last successful scan event: " + lastScan,
       "Telemetry endpoint: /api/monitor/presence + /api/monitor/event",
       "Render health checks: every 60 seconds while service is running"
@@ -1317,9 +1399,11 @@ app.get("/healthz", (_req, res) => {
     service: "R&R Team Telegram API",
     uptimeSeconds: Math.floor(process.uptime()),
     monitoringDatabase: {
-      configured: monitorDatabaseStatus.configured,
-      connected: monitorDatabaseStatus.connected,
-      lastConnectedAt: monitorDatabaseStatus.lastConnectedAt
+      provider: jarvisSheetsStatus.configured ? "google_sheets" : (monitorPool ? "postgresql" : "memory"),
+      configured: jarvisSheetsStatus.configured || monitorDatabaseStatus.configured,
+      connected: jarvisSheetsStatus.configured ? jarvisSheetsStatus.connected : monitorDatabaseStatus.connected,
+      lastConnectedAt: jarvisSheetsStatus.configured ? jarvisSheetsStatus.lastConnectedAt : monitorDatabaseStatus.lastConnectedAt,
+      lastError: jarvisSheetsStatus.configured ? jarvisSheetsStatus.lastError : monitorDatabaseStatus.lastError
     }
   });
 });
@@ -1463,14 +1547,20 @@ process.on("uncaughtException", (error) => {
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`R&R Team Telegram API listening on port ${PORT}`);
-  if (monitorPool) {
+  if (jarvisSheetsStatus.configured) {
+    initializeJarvisSheets().catch((error) => {
+      jarvisSheetsStatus.connected = false;
+      jarvisSheetsStatus.lastError = String(error.message || error).slice(0, 250);
+      console.error("JARVIS Google Sheets initialization failed:", jarvisSheetsStatus.lastError);
+    });
+  } else if (monitorPool) {
     initializeMonitoringDatabase().catch((error) => {
       monitorDatabaseStatus.connected = false;
       monitorDatabaseStatus.lastError = String(error.message || error).slice(0, 250);
       console.error("JARVIS PostgreSQL initialization failed:", monitorDatabaseStatus.lastError);
     });
   } else {
-    console.warn("DATABASE_URL is not configured. JARVIS history will be memory-only until PostgreSQL is connected.");
+    console.warn("JARVIS durable storage is not configured. Set JARVIS_SHEETS_URL and JARVIS_SECRET.");
   }
   configureTelegramWebhook();
   setInterval(() => runMonitoringChecks().catch((error) => console.error("Monitoring check failed:", error.message)), 60 * 1000);
