@@ -56,7 +56,7 @@ export function detectJarvisLanguage(value) {
   const text = String(value || "");
   if (KANNADA_SCRIPT.test(text)) return "kn";
   const lower = text.toLowerCase();
-  const markers = /\b(yaaru|yaru|yavaru|yavru|iddare|idare|ivattu|indu|eega|iga|eshtu|estu|yestu|heli|helu|tilisi|tilsu|hege|hegide|yaake|yake|enu|yenu|ulidide|ulidive|madta|madt|maadta|maadt|aagide|agide|aytu|aaytu|nanna|namma|bagge|yavaga|nenne)\b/;
+  const markers = /\b(yaaru|yaru|yavaru|yavru|iddare|idare|ivattu|indu|eega|iga|eshtu|estu|yestu|heli|helu|tilisi|tilsu|hege|hegide|yaake|yake|enu|yenu|ulidide|ulidive|madta|madt|maadta|maadt|aagide|agide|aytu|aaytu|nanna|namma|bagge|yavaga|nenne|namaskara|dhanyavada|dhanyavadagalu)\b/;
   return markers.test(lower) ? "kn" : "en";
 }
 
