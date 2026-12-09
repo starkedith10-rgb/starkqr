@@ -2027,5 +2027,36 @@ function goBack(){
 
 </script>
 
+
+<!-- Private operational telemetry: records activity state only; never reads or sends field contents. -->
+<script>
+(function(){
+  const endpoint="https://starkqr-oq7x.onrender.com/api/monitor/presence";
+  const operator=String(document.getElementById("operator")?.value || document.getElementById("operatorName")?.textContent || sessionStorage.getItem("wms_user") || "").trim();
+  if(!operator || operator==="Loading...") return;
+  const page=(location.pathname.split("/").pop() || "W2R Scanner").slice(0,40);
+  const moduleName="W2R";
+  const serial=document.getElementById("serialInput");
+  let state="FOCUSED", lastSent=0, typingTimer=null;
+  function send(next,force){
+    state=next; const now=Date.now(); if(!force && now-lastSent<4000)return; lastSent=now;
+    const payload={operator,module:moduleName,page,state};
+    fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),keepalive:true}).catch(()=>{});
+  }
+  document.addEventListener("visibilitychange",()=>send(document.hidden?"PAGE_HIDDEN":"FOCUSED",true));
+  window.addEventListener("focus",()=>send("FOCUSED",true));
+  window.addEventListener("blur",()=>send("IDLE",true));
+  document.addEventListener("pointerdown",()=>send("FOCUSED",true),{passive:true});
+  document.addEventListener("keydown",()=>send("FOCUSED",false),{passive:true});
+  if(serial){
+    serial.addEventListener("input",()=>{send("TYPING",true);clearTimeout(typingTimer);typingTimer=setTimeout(()=>send(document.activeElement===serial?"FOCUSED":"IDLE",true),3500)});
+    serial.addEventListener("focus",()=>send("FOCUSED",true));
+    serial.addEventListener("blur",()=>send("IDLE",true));
+  }
+  send("FOCUSED",true);
+  setInterval(()=>{if(document.hidden)send("PAGE_HIDDEN",true);else if(Date.now()-lastSent>=12000)send(state==="TYPING"?"TYPING":"FOCUSED",true)},15000);
+  window.addEventListener("pagehide",()=>send("PAGE_HIDDEN",true));
+})();
+</script>
 </body>
 </html>
