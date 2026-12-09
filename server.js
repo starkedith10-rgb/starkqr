@@ -1,6 +1,7 @@
 import express from "express";
 import sharp from "sharp";
 import { timingSafeEqual } from "node:crypto";
+import { detectJarvisLanguage, normalizeJarvisLanguageText, localizeJarvisReply, jarvisSmallTalk } from "./jarvis-language.js";
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const BOT_TOKEN = process.env.BOT_TOKEN;
@@ -8,6 +9,8 @@ const CHAT_ID = process.env.CHAT_ID;
 const REPORT_SECRET = process.env.REPORT_SECRET;
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY || "";
 const JARVIS_MODEL = process.env.JARVIS_MODEL || "gpt-6.2-sol";
+const JARVIS_SPEECH_URL = String(process.env.JARVIS_SPEECH_URL || "").trim().replace(/\/+$/, "");
+const JARVIS_SPEECH_SECRET = String(process.env.JARVIS_SPEECH_SECRET || "").trim();
 
 // Set ALLOWED_ORIGIN in Render to the exact URL of your Render Static Site.
 // Apps Script server-to-server requests do not send an Origin header.
@@ -681,6 +684,94 @@ function formatNumber(value) {
   return safeCount(value).toLocaleString("en-IN");
 }
 
+
+function jarvisSpeechConfigured() {
+  return Boolean(JARVIS_SPEECH_URL && JARVIS_SPEECH_SECRET);
+}
+
+async function fetchTelegramVoiceFile(fileId) {
+  const metaResponse = await fetch("https://api.telegram.org/bot" + BOT_TOKEN + "/getFile?file_id=" + encodeURIComponent(fileId), { signal: AbortSignal.timeout(15000) });
+  const meta = await metaResponse.json();
+  if (!metaResponse.ok || !meta.ok || !meta.result?.file_path) throw new Error(meta.description || "Telegram could not locate the voice message");
+  if (Number(meta.result.file_size || 0) > 20 * 1024 * 1024) throw new Error("Voice message is larger than 20 MB.");
+  const fileResponse = await fetch("https://api.telegram.org/file/bot" + BOT_TOKEN + "/" + meta.result.file_path, { signal: AbortSignal.timeout(30000) });
+  if (!fileResponse.ok) throw new Error("Unable to download the Telegram voice message");
+  const audio = Buffer.from(await fileResponse.arrayBuffer());
+  if (!audio.length || audio.length > 20 * 1024 * 1024) throw new Error("Voice message is empty or too large.");
+  return audio;
+}
+
+async function transcribeJarvisVoice(audioBuffer) {
+  if (!jarvisSpeechConfigured()) throw new Error("The free JARVIS speech service is not connected.");
+  const form = new FormData();
+  form.append("file", new Blob([audioBuffer], { type: "audio/ogg" }), "telegram-voice.ogg");
+  const response = await fetch(JARVIS_SPEECH_URL + "/transcribe", {
+    method: "POST", headers: { "x-jarvis-speech-secret": JARVIS_SPEECH_SECRET }, body: form,
+    signal: AbortSignal.timeout(120000)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.detail || data.error || "Speech recognition failed (HTTP " + response.status + ")");
+  return String(data.text || "").trim();
+}
+
+async function sendJarvisVoice(chatId, text, language) {
+  if (!jarvisSpeechConfigured()) throw new Error("The free JARVIS speech service is not connected.");
+  const response = await fetch(JARVIS_SPEECH_URL + "/synthesize", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-jarvis-speech-secret": JARVIS_SPEECH_SECRET },
+    body: JSON.stringify({ text: String(text).slice(0, 1000), language: language === "kn" ? "kn" : "en" }),
+    signal: AbortSignal.timeout(120000)
+  });
+  if (!response.ok) throw new Error("Free voice generation failed (HTTP " + response.status + "): " + (await response.text().catch(() => "")).slice(0, 200));
+  const audio = Buffer.from(await response.arrayBuffer());
+  if (!audio.length) throw new Error("Speech service returned empty audio.");
+  const form = new FormData();
+  form.append("chat_id", String(chatId));
+  form.append("voice", new Blob([audio], { type: "audio/ogg" }), "jarvis-reply.ogg");
+  const sent = await fetch("https://api.telegram.org/bot" + BOT_TOKEN + "/sendVoice", { method: "POST", body: form, signal: AbortSignal.timeout(30000) });
+  const data = await sent.json().catch(() => ({}));
+  if (!sent.ok || !data.ok) throw new Error(data.description || "Telegram voice delivery failed");
+}
+
+async function sendJarvisReply(chatId, message, language, voiceReply) {
+  const reply = String(message || "").trim().slice(0, 3900);
+  if (reply) await sendTelegramText(chatId, "🤖 JARVIS\n\n" + reply);
+  if (voiceReply && reply && jarvisSpeechConfigured()) {
+    try { await sendJarvisVoice(chatId, reply, language); }
+    catch (error) {
+      console.error("JARVIS voice reply failed:", String(error.message || error).slice(0, 300));
+      await sendTelegramText(chatId, language === "kn" ? "ಧ್ವನಿ ಉತ್ತರ ಈಗ ಲಭ್ಯವಿಲ್ಲ. ಮೇಲಿನ ಪಠ್ಯ ಉತ್ತರವನ್ನು ನೋಡಿ." : "Voice reply is temporarily unavailable. Please use the text reply above.");
+    }
+  }
+}
+
+async function handleTelegramVoiceMessage(message, chatId) {
+  if (!jarvisSpeechConfigured()) {
+    await sendTelegramText(chatId, "🎙️ Free JARVIS voice service is not connected yet. Text chat is still available.");
+    return;
+  }
+  const voice = message.voice;
+  if (!voice?.file_id) return;
+  if (Number(voice.duration || 0) > 120) {
+    await sendTelegramText(chatId, "Please send a voice message shorter than 2 minutes.");
+    return;
+  }
+  await sendTelegramText(chatId, "🎙️ JARVIS is listening...");
+  try {
+    const audio = await fetchTelegramVoiceFile(voice.file_id);
+    const transcript = await transcribeJarvisVoice(audio);
+    if (!transcript) {
+      await sendTelegramText(chatId, "I couldn't hear clear speech. Please try again, closer to the microphone.");
+      return;
+    }
+    await sendTelegramText(chatId, "📝 I heard: " + transcript.slice(0, 3000));
+    await answerJarvisQuestion(chatId, message.from.id, transcript, { voiceReply: true });
+  } catch (error) {
+    console.error("JARVIS voice input failed:", String(error.message || error).slice(0, 300));
+    await sendTelegramText(chatId, "Voice recognition is temporarily unavailable. You can still type your question. " + String(error.message || error).slice(0, 180));
+  }
+}
+
 async function sendTelegramText(chatId, message) {
   const response = await fetch("https://api.telegram.org/bot" + BOT_TOKEN + "/sendMessage", {
     method: "POST",
@@ -983,19 +1074,14 @@ function jarvisFormatModule(module) {
 const jarvisConversationContexts = new Map();
 
 function jarvisNormalizeQuestion(value) {
-  let q = String(value || "").toLowerCase()
-    .replace(/[’']/g, "")
-    .replace(/[^a-z0-9\s-]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-
+  let q = normalizeJarvisLanguageText(String(value || "").replace(/[’']/g, ""));
   const corrections = {
     "scannng": "scanning", "scaning": "scanning", "scannning": "scanning",
     "opreator": "operator", "operater": "operator", "opertor": "operator",
     "performnce": "performance", "perfromance": "performance",
     "pendng": "pending", "pendig": "pending", "actve": "active",
     "idel": "idle", "inactve": "inactive", "dashbord": "dashboard",
-    "heath": "health", "sttaus": "status", "sttaus": "status"
+    "heath": "health", "sttaus": "status"
   };
   return q.split(" ").map((word) => corrections[word] || word).join(" ");
 }
@@ -1152,8 +1238,16 @@ function answerJarvisFromSnapshot(question, snapshot, previousContext = {}) {
   }
   return "I couldn't confidently identify that request. Ask about operators, scanner performance, monitoring history or system health, and I'll check the available live data.";
 }
-async function answerJarvisQuestion(chatId, fromId, question) {
-  await sendTelegramText(chatId, "🤖 JARVIS is checking live R&R Team systems...");
+async function answerJarvisQuestion(chatId, fromId, question, options = {}) {
+  const language = detectJarvisLanguage(question);
+  const smallTalk = jarvisSmallTalk(question, language);
+  if (smallTalk) {
+    await sendJarvisReply(chatId, smallTalk, language, Boolean(options.voiceReply));
+    return;
+  }
+  await sendTelegramText(chatId, language === "kn"
+    ? "🤖 JARVIS ಲೈವ್ R&R ತಂಡದ ಮಾಹಿತಿಯನ್ನು ಪರಿಶೀಲಿಸುತ್ತಿದೆ..."
+    : "🤖 JARVIS is checking live R&R Team systems...");
   const previousContext = jarvisConversationContexts.get(String(chatId)) || {};
   const classifiedQuestion = classifyJarvisIntent(question, previousContext);
   jarvisConversationContexts.set(String(chatId), {
@@ -1216,8 +1310,8 @@ async function answerJarvisQuestion(chatId, fromId, question) {
       jarvisSheetsStatus.lastError = String(error.message || error).slice(0, 250);
     }
   }
-  const answer = answerJarvisFromSnapshot(question, liveSnapshot, previousContext);
-  await sendTelegramText(chatId, "🤖 JARVIS\n\n" + answer);
+  const answer = localizeJarvisReply(answerJarvisFromSnapshot(question, liveSnapshot, previousContext), language);
+  await sendJarvisReply(chatId, answer, language, Boolean(options.voiceReply));
 }
 
 async function handleTelegramCommand(message) {
@@ -1225,11 +1319,11 @@ async function handleTelegramCommand(message) {
   const fromId = message && message.from && message.from.id;
   const chatType = message && message.chat && message.chat.type;
   const rawText = String(message && message.text || "").trim();
-  if (!chatId || !fromId || !rawText) return;
-  const command = rawText.split(/\s+/)[0].split("@")[0].toLowerCase();
+  if (!chatId || !fromId) return;
+  const command = rawText ? rawText.split(/\s+/)[0].split("@")[0].toLowerCase() : "";
 
   // Safe setup command: reveals only the sender's own ID in a private chat.
-  if (command === "/id" || command === "/whoami" || command === "/start") {
+  if (rawText && (command === "/id" || command === "/whoami" || command === "/start")) {
     if (chatType !== "private") {
       await sendTelegramText(chatId, "Please open a private chat with this bot and send /id.");
       return;
@@ -1250,8 +1344,14 @@ async function handleTelegramCommand(message) {
     return;
   }
 
+  if (message.voice) {
+    await handleTelegramVoiceMessage(message, chatId);
+    return;
+  }
+
+  if (!rawText) return;
   if (!rawText.startsWith("/")) {
-    await answerJarvisQuestion(chatId, fromId, rawText);
+    await answerJarvisQuestion(chatId, fromId, rawText, { voiceReply: true });
     return;
   }
 
@@ -1269,6 +1369,7 @@ async function handleTelegramCommand(message) {
       "/monitor — Monitoring thresholds and last scan status",
       "/setidle 15 — Set no-scanning alert threshold",
       "/seterrors 3 10 — Set repeated-error threshold and window",
+      "Send a voice note in English or Kannada — JARVIS replies with text and voice",
       "/help — Show commands"
     ].join("\n"));
     return;

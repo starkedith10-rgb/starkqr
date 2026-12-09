@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "server.js"
+      - "jarvis-language.js"
+      - "speech-service/**"
       - "package.json"
       - ".github/workflows/jarvis-node-check.yml"
 
@@ -15,8 +17,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 20
       - name: Check JavaScript syntax
-        run: node --check server.js
+        run: npm run check
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Check speech service Python syntax
+        run: python -m py_compile speech-service/app.py
       - name: Validate package.json
         run: node -e "JSON.parse(require('fs').readFileSync('package.json', 'utf8')); console.log('package.json is valid')"
