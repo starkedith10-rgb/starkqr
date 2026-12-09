@@ -1,6 +1,9 @@
 import express from "express";
 import sharp from "sharp";
 import { timingSafeEqual } from "node:crypto";
+import pg from "pg";
+
+const { Pool } = pg;
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -388,6 +391,216 @@ const monitorState = {
 };
 let lastRenderHealthAlertAt = 0;
 
+// PostgreSQL is the durable store for JARVIS monitoring. The service remains
+// operational without DATABASE_URL, but monitoring history then stays in memory.
+const monitorPool = process.env.DATABASE_URL
+  ? new Pool({
+      connectionString: process.env.DATABASE_URL,
+      max: 5,
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 5000,
+      ...(String(process.env.DATABASE_SSL || "").toLowerCase() === "true"
+        ? { ssl: { rejectUnauthorized: false } }
+        : {})
+    })
+  : null;
+const monitorDatabaseStatus = {
+  configured: Boolean(monitorPool),
+  connected: false,
+  lastError: null,
+  lastConnectedAt: null
+};
+const persistedPresenceSignatures = new Map();
+let lastDatabaseAttemptAt = 0;
+
+function indiaDateKey(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit"
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return values.year + "-" + values.month + "-" + values.day;
+}
+
+function dateToMillis(value) {
+  return value ? new Date(value).getTime() : 0;
+}
+
+async function initializeMonitoringDatabase() {
+  if (!monitorPool) return;
+  lastDatabaseAttemptAt = Date.now();
+  await monitorPool.query(`
+    CREATE TABLE IF NOT EXISTS jarvis_operator_state (
+      operator TEXT PRIMARY KEY,
+      module TEXT NOT NULL DEFAULT 'UNKNOWN',
+      login_at TIMESTAMPTZ,
+      last_seen_at TIMESTAMPTZ,
+      last_scan_at TIMESTAMPTZ,
+      scans_today BIGINT NOT NULL DEFAULT 0,
+      scans_date DATE,
+      errors INTEGER NOT NULL DEFAULT 0,
+      logged_out_at TIMESTAMPTZ,
+      presence_at TIMESTAMPTZ,
+      activity_state TEXT,
+      page TEXT,
+      typing_since TIMESTAMPTZ,
+      idle_since TIMESTAMPTZ,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS jarvis_monitor_events (
+      id BIGSERIAL PRIMARY KEY,
+      event_type TEXT NOT NULL,
+      operator TEXT NOT NULL,
+      module TEXT NOT NULL DEFAULT 'UNKNOWN',
+      state TEXT,
+      page TEXT,
+      occurred_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS jarvis_monitor_events_time_idx
+      ON jarvis_monitor_events (occurred_at DESC);
+    CREATE INDEX IF NOT EXISTS jarvis_monitor_events_operator_idx
+      ON jarvis_monitor_events (operator, occurred_at DESC);
+    CREATE TABLE IF NOT EXISTS jarvis_settings (
+      setting_key TEXT PRIMARY KEY,
+      setting_value TEXT NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+
+  const settings = await monitorPool.query(
+    "SELECT setting_key, setting_value FROM jarvis_settings"
+  );
+  for (const row of settings.rows) {
+    if (row.setting_key === "idle_minutes") {
+      const value = Number(row.setting_value);
+      if (Number.isInteger(value) && value >= 1 && value <= 240) monitorIdleMinutes = value;
+    } else if (row.setting_key === "error_threshold") {
+      const value = Number(row.setting_value);
+      if (Number.isInteger(value) && value >= 2 && value <= 20) monitorErrorThreshold = value;
+    } else if (row.setting_key === "error_window_minutes") {
+      const value = Number(row.setting_value);
+      if (Number.isInteger(value) && value >= 1 && value <= 120) monitorErrorWindowMinutes = value;
+    }
+  }
+
+  const states = await monitorPool.query("SELECT * FROM jarvis_operator_state");
+  const todayKey = indiaDateKey();
+  for (const row of states.rows) {
+    const sameDay = row.scans_date && String(row.scans_date).slice(0, 10) === todayKey;
+    const item = {
+      name: row.operator,
+      module: row.module || "UNKNOWN",
+      loginAt: dateToMillis(row.login_at),
+      lastSeenAt: dateToMillis(row.last_seen_at),
+      lastScanAt: dateToMillis(row.last_scan_at),
+      scansToday: sameDay ? Number(row.scans_today || 0) : 0,
+      scansDate: todayKey,
+      errors: Number(row.errors || 0),
+      loggedOutAt: dateToMillis(row.logged_out_at),
+      presenceAt: dateToMillis(row.presence_at),
+      activityState: row.activity_state || undefined,
+      page: row.page || "Unknown",
+      typingSince: dateToMillis(row.typing_since),
+      idleSince: dateToMillis(row.idle_since)
+    };
+    monitorState.operators.set(item.name, item);
+    if (item.activityState) {
+      persistedPresenceSignatures.set(item.name.toLowerCase(),
+        [item.activityState, item.module, item.page].join("|"));
+    }
+    if (item.lastScanAt > monitorState.lastScanAt) monitorState.lastScanAt = item.lastScanAt;
+  }
+
+  const counts = await monitorPool.query(`
+    SELECT event_type, COUNT(*)::int AS total
+    FROM jarvis_monitor_events
+    WHERE occurred_at >= (date_trunc('day', NOW() AT TIME ZONE 'Asia/Kolkata')
+                          AT TIME ZONE 'Asia/Kolkata')
+    GROUP BY event_type
+  `);
+  for (const row of counts.rows) {
+    if (row.event_type === "scan_success") monitorState.eventCounts.scan_success = row.total;
+    else if (row.event_type === "scan_error") monitorState.eventCounts.scan_error = row.total;
+    else if (row.event_type === "login") monitorState.eventCounts.login = row.total;
+    else if (row.event_type === "logout") monitorState.eventCounts.logout = row.total;
+    else if (row.event_type === "lr_completed") monitorState.eventCounts.lr_completed = row.total;
+  }
+
+  monitorDatabaseStatus.connected = true;
+  monitorDatabaseStatus.lastError = null;
+  monitorDatabaseStatus.lastConnectedAt = new Date().toISOString();
+  console.log("JARVIS PostgreSQL persistence connected; restored", states.rowCount, "operators.");
+}
+
+async function saveJarvisSetting(key, value) {
+  if (!monitorPool || !monitorDatabaseStatus.connected) return;
+  try {
+    await monitorPool.query(
+      `INSERT INTO jarvis_settings (setting_key, setting_value)
+       VALUES ($1, $2)
+       ON CONFLICT (setting_key) DO UPDATE
+       SET setting_value = EXCLUDED.setting_value, updated_at = NOW()`,
+      [key, String(value)]
+    );
+  } catch (error) {
+    monitorDatabaseStatus.connected = false;
+    monitorDatabaseStatus.lastError = String(error.message || error).slice(0, 250);
+    console.error("JARVIS setting persistence failed:", monitorDatabaseStatus.lastError);
+  }
+}
+
+async function persistMonitoringEvent(event, result) {
+  if (!monitorPool || !monitorDatabaseStatus.connected || !result.accepted) return;
+  const operator = cleanOperator(event.operator || event.user || event.name);
+  const current = monitorState.operators.get(operator);
+  if (!current) return;
+  const toDate = (value) => value ? new Date(value) : null;
+  const scanDate = current.scansDate || indiaDateKey();
+  await monitorPool.query(`
+    INSERT INTO jarvis_operator_state
+      (operator, module, login_at, last_seen_at, last_scan_at, scans_today, scans_date,
+       errors, logged_out_at, presence_at, activity_state, page, typing_since, idle_since, updated_at)
+    VALUES ($1,$2,$3,$4,$5,$6,$7::date,$8,$9,$10,$11,$12,$13,$14,NOW())
+    ON CONFLICT (operator) DO UPDATE SET
+      module=EXCLUDED.module, login_at=EXCLUDED.login_at, last_seen_at=EXCLUDED.last_seen_at,
+      last_scan_at=EXCLUDED.last_scan_at, scans_today=EXCLUDED.scans_today,
+      scans_date=EXCLUDED.scans_date, errors=EXCLUDED.errors, logged_out_at=EXCLUDED.logged_out_at,
+      presence_at=EXCLUDED.presence_at, activity_state=EXCLUDED.activity_state,
+      page=EXCLUDED.page, typing_since=EXCLUDED.typing_since, idle_since=EXCLUDED.idle_since,
+      updated_at=NOW()
+  `, [
+    current.name, current.module || "UNKNOWN", toDate(current.loginAt), toDate(current.lastSeenAt),
+    toDate(current.lastScanAt), Number(current.scansToday || 0), scanDate, Number(current.errors || 0),
+    toDate(current.loggedOutAt), toDate(current.presenceAt), current.activityState || null,
+    current.page || null, toDate(current.typingSince), toDate(current.idleSince)
+  ]);
+
+  const type = String(event.type || event.action || "").toLowerCase().replace(/[ -]/g, "_");
+  let eventType = null;
+  if (["scan", "scan_success", "submission_success", "scan_submitted"].includes(type)) eventType = "scan_success";
+  else if (["scan_error", "submission_error", "error"].includes(type)) eventType = "scan_error";
+  else if (["login", "user_login", "session_start"].includes(type)) eventType = "login";
+  else if (["logout", "user_logout", "session_end"].includes(type)) eventType = "logout";
+  else if (["lr_completed", "lr_complete", "completed_lr"].includes(type)) eventType = "lr_completed";
+  else if (type === "presence") {
+    const signature = [event.state || "", event.module || "", event.page || ""].join("|");
+    const key = operator.toLowerCase();
+    if (persistedPresenceSignatures.get(key) !== signature) {
+      eventType = "presence_" + String(event.state || "focused").toLowerCase();
+      persistedPresenceSignatures.set(key, signature);
+    }
+  }
+  // Heartbeats are deliberately not written to the history table. They still
+  // refresh the operator's durable last-seen state above.
+  if (eventType) {
+    await monitorPool.query(
+      `INSERT INTO jarvis_monitor_events (event_type, operator, module, state, page)
+       VALUES ($1,$2,$3,$4,$5)`,
+      [eventType, operator, current.module || "UNKNOWN",
+       event.state ? String(event.state).toUpperCase() : null, current.page || null]
+    );
+  }
+}
+
 function formatNumber(value) {
   return safeCount(value).toLocaleString("en-IN");
 }
@@ -424,7 +637,7 @@ function cleanOperator(value) {
   return String(value || "Unknown").trim().slice(0, 64) || "Unknown";
 }
 
-async function recordMonitoringEvent(event) {
+async function recordMonitoringEventInMemory(event) {
   const type = String(event.type || event.action || "").toLowerCase().replace(/[ -]/g, "_");
   const operator = cleanOperator(event.operator || event.user || event.name);
   const moduleName = String(event.module || "UNKNOWN").toUpperCase().slice(0, 8);
@@ -454,6 +667,7 @@ async function recordMonitoringEvent(event) {
     const current = monitorState.operators.get(operator) || { name: operator, loginAt: now, lastSeenAt: now, lastScanAt: 0, scansToday: 0, module: moduleName, errors: 0 };
     current.lastSeenAt = now;
     current.lastScanAt = now;
+    if (current.scansDate !== indiaDateKey()) { current.scansToday = 0; current.scansDate = indiaDateKey(); }
     current.scansToday += Math.max(1, safeCount(event.count) || 1);
     current.module = moduleName;
     current.errors = 0;
@@ -526,6 +740,20 @@ async function recordMonitoringEvent(event) {
   return { accepted: false, error: "Unsupported monitoring event type" };
 }
 
+async function recordMonitoringEvent(event) {
+  const result = await recordMonitoringEventInMemory(event);
+  if (result && result.accepted && monitorPool) {
+    try {
+      await persistMonitoringEvent(event, result);
+    } catch (error) {
+      monitorDatabaseStatus.connected = false;
+      monitorDatabaseStatus.lastError = String(error.message || error).slice(0, 250);
+      console.error("JARVIS monitoring persistence failed:", monitorDatabaseStatus.lastError);
+    }
+  }
+  return result;
+}
+
 function getOperatorActivity() {
   const now = Date.now();
   return Array.from(monitorState.operators.values()).map((item) => {
@@ -561,6 +789,13 @@ function getOperatorActivity() {
 
 async function runMonitoringChecks() {
   const now = Date.now();
+  if (monitorPool && !monitorDatabaseStatus.connected && now - lastDatabaseAttemptAt >= 60000) {
+    try { await initializeMonitoringDatabase(); }
+    catch (error) {
+      monitorDatabaseStatus.lastError = String(error.message || error).slice(0, 250);
+      console.error("JARVIS PostgreSQL reconnect failed:", monitorDatabaseStatus.lastError);
+    }
+  }
   if (monitorState.lastScanAt &&
       now - monitorState.lastScanAt >= monitorIdleMinutes * 60000 &&
       !monitorState.idleAlertSent) {
@@ -681,6 +916,21 @@ function answerJarvisFromSnapshot(question, snapshot) {
   const idle = operators.filter((o) => String(o.activityState || o.status || "").toUpperCase() === "IDLE");
   const typing = operators.filter((o) => String(o.activityState || o.status || "").toUpperCase() === "TYPING");
   const hidden = operators.filter((o) => String(o.activityState || o.status || "").toUpperCase() === "PAGE_HIDDEN");
+  if (/\b(history|yesterday|last|previous|earlier|past)\b/.test(q)) {
+    if (!snapshot.historyConnected) {
+      return "MONITORING HISTORY IS NOT AVAILABLE. Connect DATABASE_URL to enable persistent history.";
+    }
+    const history = snapshot.history || [];
+    if (!history.length) return "No JARVIS monitoring events were recorded for that period.";
+    return "JARVIS MONITORING HISTORY (latest first)\n\n" +
+      history.slice(0, 25).map((item) =>
+        "• " + item.at + " — " + item.operator + " — " + item.module +
+        " — " + String(item.event || "").replace(/_/g, " ") +
+        (item.state ? " (" + item.state + ")" : "") +
+        (item.page ? " — " + item.page : "")
+      ).join("\n");
+  }
+
   const fmtPeople = (items) => items.length ? items.slice(0, 20).map((o) => {
     const state = String(o.activityState || o.status || "UNKNOWN").toUpperCase();
     const seconds = state === "IDLE" ? Number(o.idleSeconds || 0) : Number(o.typingSeconds || 0);
@@ -768,6 +1018,47 @@ async function answerJarvisQuestion(chatId, fromId, question) {
       idleAlertThresholdMinutes: monitorIdleMinutes
     }
   };
+  if (monitorPool && monitorDatabaseStatus.connected &&
+      /\b(history|yesterday|last|previous|earlier|past)\b/i.test(question)) {
+    try {
+      let historyResult;
+      if (/\byesterday\b/i.test(question)) {
+        historyResult = await monitorPool.query(`
+          SELECT event_type, operator, module, state, page, occurred_at
+          FROM jarvis_monitor_events
+          WHERE occurred_at >= ((date_trunc('day', NOW() AT TIME ZONE 'Asia/Kolkata') - INTERVAL '1 day') AT TIME ZONE 'Asia/Kolkata')
+            AND occurred_at < (date_trunc('day', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')
+          ORDER BY occurred_at DESC LIMIT 40
+        `);
+      } else if (/\blast hour\b/i.test(question)) {
+        historyResult = await monitorPool.query(`
+          SELECT event_type, operator, module, state, page, occurred_at
+          FROM jarvis_monitor_events
+          WHERE occurred_at >= NOW() - INTERVAL '1 hour'
+          ORDER BY occurred_at DESC LIMIT 40
+        `);
+      } else {
+        historyResult = await monitorPool.query(`
+          SELECT event_type, operator, module, state, page, occurred_at
+          FROM jarvis_monitor_events
+          WHERE occurred_at >= NOW() - INTERVAL '7 days'
+          ORDER BY occurred_at DESC LIMIT 40
+        `);
+      }
+      liveSnapshot.history = historyResult.rows.map((row) => ({
+        event: row.event_type,
+        operator: row.operator,
+        module: row.module,
+        state: row.state,
+        page: row.page,
+        at: new Date(row.occurred_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })
+      }));
+      liveSnapshot.historyConnected = true;
+    } catch (error) {
+      liveSnapshot.history = [];
+      liveSnapshot.historyConnected = false;
+    }
+  }
   const answer = answerJarvisFromSnapshot(question, liveSnapshot);
   await sendTelegramText(chatId, "🤖 JARVIS\n\n" + answer);
 }
@@ -904,6 +1195,7 @@ async function handleTelegramCommand(message) {
     }
     monitorIdleMinutes = minutes;
     monitorState.idleAlertSent = false;
+    await saveJarvisSetting("idle_minutes", minutes);
     await sendTelegramText(chatId, "No-scanning alert threshold is now " + minutes + " minutes. This setting lasts until Render restarts.");
     return;
   }
@@ -920,6 +1212,8 @@ async function handleTelegramCommand(message) {
     monitorErrorThreshold = threshold;
     monitorErrorWindowMinutes = windowMinutes;
     monitorState.errors.clear();
+    await saveJarvisSetting("error_threshold", threshold);
+    await saveJarvisSetting("error_window_minutes", windowMinutes);
     await sendTelegramText(chatId, "Repeated-error alert set to " + threshold + " errors within " + windowMinutes + " minutes. This setting lasts until Render restarts.");
     return;
   }
@@ -975,8 +1269,9 @@ async function handleTelegramCommand(message) {
       "No-activity alert threshold: " + monitorIdleMinutes + " minutes",
       "Repeated-error threshold: " + monitorErrorThreshold + " errors / " + monitorErrorWindowMinutes + " minutes",
       "Tracked operators: " + monitorState.operators.size,
+      "Database persistence: " + (!monitorPool ? "NOT CONFIGURED" : (monitorDatabaseStatus.connected ? "CONNECTED" : "DISCONNECTED")),
       "Last successful scan event: " + lastScan,
-      "Telemetry endpoint: /api/monitor/event",
+      "Telemetry endpoint: /api/monitor/presence + /api/monitor/event",
       "Render health checks: every 60 seconds while service is running"
     ].join("\n"));
     return;
@@ -988,7 +1283,11 @@ async function handleTelegramCommand(message) {
     const renderCheck = await fetch(String(renderUrl).replace(/\/+$/, "") + "/healthz", { signal: AbortSignal.timeout(8000) }).then((response) => {
       if (!response.ok) throw new Error("HTTP " + response.status);
       return response.json();
-    }).then(() => "ONLINE").catch((error) => "ERROR — " + String(error.message || error).slice(0, 100));
+    }).then((data) => {
+      const db = data && data.monitoringDatabase;
+      if (!db || !db.configured) return "ONLINE • PostgreSQL not configured";
+      return db.connected ? "ONLINE • PostgreSQL connected" : "ONLINE • PostgreSQL disconnected";
+    }).catch((error) => "ERROR — " + String(error.message || error).slice(0, 100));
     const checks = await Promise.allSettled([
       getAppsScriptModule("dashboard"),
       getAppsScriptModule("r2w-dashboard"),
@@ -1013,7 +1312,16 @@ async function handleTelegramCommand(message) {
 }
 
 app.get("/healthz", (_req, res) => {
-  res.json({ success: true, service: "R&R Team Telegram API", uptimeSeconds: Math.floor(process.uptime()) });
+  res.json({
+    success: true,
+    service: "R&R Team Telegram API",
+    uptimeSeconds: Math.floor(process.uptime()),
+    monitoringDatabase: {
+      configured: monitorDatabaseStatus.configured,
+      connected: monitorDatabaseStatus.connected,
+      lastConnectedAt: monitorDatabaseStatus.lastConnectedAt
+    }
+  });
 });
 
 // Low-sensitivity scanner presence telemetry. Never accepts or stores serial-number values.
@@ -1155,6 +1463,15 @@ process.on("uncaughtException", (error) => {
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`R&R Team Telegram API listening on port ${PORT}`);
+  if (monitorPool) {
+    initializeMonitoringDatabase().catch((error) => {
+      monitorDatabaseStatus.connected = false;
+      monitorDatabaseStatus.lastError = String(error.message || error).slice(0, 250);
+      console.error("JARVIS PostgreSQL initialization failed:", monitorDatabaseStatus.lastError);
+    });
+  } else {
+    console.warn("DATABASE_URL is not configured. JARVIS history will be memory-only until PostgreSQL is connected.");
+  }
   configureTelegramWebhook();
   setInterval(() => runMonitoringChecks().catch((error) => console.error("Monitoring check failed:", error.message)), 60 * 1000);
 });
