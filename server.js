@@ -756,7 +756,7 @@ async function sendJarvisVoice(chatId, text, language) {
 
 async function sendJarvisReply(chatId, message, language, voiceReply) {
   const reply = String(message || "").trim().slice(0, 3900);
-  if (reply) await sendTelegramText(chatId, "🤖 JARVIS\\n\\n" + reply);
+  if (reply) await sendTelegramText(chatId, "🤖 JARVIS\n\n" + reply);
   if (voiceReply && reply) {
     try {
       await sendJarvisVoice(chatId, reply, language);
