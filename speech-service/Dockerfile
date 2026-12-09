@@ -4,7 +4,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends build-essential
 RUN git clone --depth 1 https://github.com/ggml-org/whisper.cpp /tmp/whisper.cpp \
  && cmake -S /tmp/whisper.cpp -B /tmp/whisper.cpp/build -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON -DWHISPER_BUILD_SERVER=OFF \
  && cmake --build /tmp/whisper.cpp/build --config Release -j2 \
- && cp /tmp/whisper.cpp/build/bin/whisper-cli /usr/local/bin/whisper-cli && rm -rf /tmp/whisper.cpp
+ && cmake --install /tmp/whisper.cpp/build \
+ && cp /tmp/whisper.cpp/build/bin/whisper-cli /usr/local/bin/whisper-cli \
+ && ldconfig \
+ && ldd /usr/local/bin/whisper-cli \
+ && rm -rf /tmp/whisper.cpp
 RUN mkdir -p /opt/whisper /opt/jarvis-models/en /opt/jarvis-models/kn \
  && curl -L --fail --retry 3 https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin -o /opt/whisper/ggml-tiny.bin
 WORKDIR /app
