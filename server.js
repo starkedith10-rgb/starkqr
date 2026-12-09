@@ -7,6 +7,8 @@ const PORT = Number(process.env.PORT) || 3000;
 const BOT_TOKEN = process.env.BOT_TOKEN;
 const CHAT_ID = process.env.CHAT_ID;
 const REPORT_SECRET = process.env.REPORT_SECRET;
+const OPENAI_API_KEY = process.env.OPENAI_API_KEY || "";
+const JARVIS_MODEL = process.env.JARVIS_MODEL || "gpt-6.2-sol";
 
 // Set ALLOWED_ORIGIN in Render to the exact URL of your Render Static Site.
 // Apps Script server-to-server requests do not send an Origin header.
@@ -15,13 +17,26 @@ const allowedOrigins = (process.env.ALLOWED_ORIGIN || "")
   .map((origin) => origin.trim())
   .filter(Boolean);
 
+function isAllowedOrigin(origin) {
+  if (!origin) return false;
+  if (allowedOrigins.includes(origin)) return true;
+  try {
+    const url = new URL(origin);
+    return url.protocol === "https:" &&
+      (url.hostname === "script.google.com" ||
+       /^[a-z0-9-]+\.googleusercontent\.com$/i.test(url.hostname));
+  } catch (_error) {
+    return false;
+  }
+}
+
 app.disable("x-powered-by");
 app.use(express.json({ limit: "64kb" }));
 
 app.use((req, res, next) => {
   const origin = req.headers.origin;
 
-  if (origin && allowedOrigins.includes(origin)) {
+  if (origin && isAllowedOrigin(origin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
@@ -29,10 +44,10 @@ app.use((req, res, next) => {
   }
 
   if (req.method === "OPTIONS") {
-    return res.sendStatus(origin && allowedOrigins.includes(origin) ? 204 : 403);
+    return res.sendStatus(origin && isAllowedOrigin(origin) ? 204 : 403);
   }
 
-  if (origin && !allowedOrigins.includes(origin)) {
+  if (origin && !isAllowedOrigin(origin)) {
     return res.status(403).json({ success: false, error: "Origin not allowed" });
   }
 
@@ -367,6 +382,8 @@ const monitorState = {
   operators: new Map(),
   errors: new Map(),
   lastScanAt: 0,
+  lastEventAt: 0,
+  eventCounts: { login: 0, scan_success: 0, scan_error: 0, logout: 0, heartbeat: 0, lr_completed: 0 },
   idleAlertSent: false
 };
 let lastRenderHealthAlertAt = 0;
@@ -412,6 +429,14 @@ async function recordMonitoringEvent(event) {
   const operator = cleanOperator(event.operator || event.user || event.name);
   const moduleName = String(event.module || "UNKNOWN").toUpperCase().slice(0, 8);
   const now = Date.now();
+  monitorState.lastEventAt = now;
+  const eventBucket = ["scan", "scan_success", "submission_success", "scan_submitted"].includes(type) ? "scan_success"
+    : (["scan_error", "submission_error", "error"].includes(type) ? "scan_error"
+    : (["login", "user_login", "session_start"].includes(type) ? "login"
+    : (["logout", "user_logout", "session_end"].includes(type) ? "logout"
+    : (["heartbeat", "activity"].includes(type) ? "heartbeat"
+    : (["lr_completed", "lr_complete", "completed_lr"].includes(type) ? "lr_completed" : null)))));
+  if (eventBucket) monitorState.eventCounts[eventBucket] = (monitorState.eventCounts[eventBucket] || 0) + 1;
 
   if (type === "login" || type === "user_login" || type === "session_start") {
     const current = monitorState.operators.get(operator) || { name: operator, loginAt: now, lastSeenAt: now, lastScanAt: 0, scansToday: 0, module: moduleName, errors: 0 };
@@ -473,6 +498,23 @@ async function recordMonitoringEvent(event) {
     return { accepted: true, type: "logout" };
   }
 
+  if (type === "presence") {
+    const current = monitorState.operators.get(operator) || { name: operator, loginAt: now, lastSeenAt: now, lastScanAt: 0, scansToday: 0, module: moduleName, errors: 0 };
+    const state = ["TYPING", "FOCUSED", "SCANNING", "IDLE", "PAGE_HIDDEN"].includes(String(event.state || "").toUpperCase())
+      ? String(event.state).toUpperCase() : "FOCUSED";
+    current.lastSeenAt = now;
+    current.presenceAt = now;
+    current.activityState = state;
+    current.module = moduleName;
+    current.page = String(event.page || "Scanner").slice(0, 40);
+    if (state === "TYPING") current.typingSince = current.typingSince || now;
+    else current.typingSince = 0;
+    if (state === "IDLE" || state === "PAGE_HIDDEN") current.idleSince = current.idleSince || now;
+    else current.idleSince = 0;
+    monitorState.operators.set(operator, current);
+    return { accepted: true, type: "presence", state };
+  }
+
   if (type === "heartbeat" || type === "activity") {
     const current = monitorState.operators.get(operator) || { name: operator, loginAt: now, lastSeenAt: now, lastScanAt: 0, scansToday: 0, module: moduleName, errors: 0 };
     current.lastSeenAt = now;
@@ -487,18 +529,32 @@ async function recordMonitoringEvent(event) {
 function getOperatorActivity() {
   const now = Date.now();
   return Array.from(monitorState.operators.values()).map((item) => {
-    const last = item.lastScanAt || item.lastSeenAt || item.loginAt;
+    const last = item.lastSeenAt || item.lastScanAt || item.loginAt;
+    const ageMs = last ? Math.max(0, now - last) : null;
+    const presenceFresh = item.presenceAt && now - item.presenceAt <= 45000;
+    let status = "IDLE";
+    if (item.loggedOutAt) status = "LOGGED OUT";
+    else if (item.lastScanAt && now - item.lastScanAt <= 10000) status = "SCANNING";
+    else if (presenceFresh && item.activityState === "TYPING") status = "TYPING";
+    else if (presenceFresh && item.activityState === "SCANNING") status = "SCANNING";
+    else if (presenceFresh && item.activityState === "TYPING") status = "TYPING";
+    else if (presenceFresh && item.activityState === "FOCUSED") status = "PAGE ACTIVE";
+    else if (presenceFresh && item.activityState === "IDLE") status = "IDLE";
+    else if (presenceFresh && item.activityState === "PAGE_HIDDEN") status = "PAGE HIDDEN";
+    else if (item.lastScanAt && now - item.lastScanAt <= monitorIdleMinutes * 60000) status = "SCANNING";
+    else if (ageMs !== null && ageMs <= 45000) status = "PAGE OPEN";
     return {
       name: item.name,
       module: item.module,
+      page: item.page || "Unknown",
       scansToday: item.scansToday,
       errors: item.errors,
-      status: item.loggedOutAt
-        ? "LOGGED OUT"
-        : (item.lastScanAt && now - item.lastScanAt <= monitorIdleMinutes * 60000
-          ? "SCANNING"
-          : (item.lastScanAt ? "STOPPED SCANNING" : "LOGGED IN / NOT SCANNING")),
-      minutesSinceActivity: last ? Math.floor((now - last) / 60000) : null
+      status,
+      activityState: item.activityState || "UNKNOWN",
+      lastActivityAt: last ? new Date(last).toISOString() : null,
+      idleSeconds: item.idleSince ? Math.floor((now - item.idleSince) / 1000) : (ageMs === null ? null : Math.floor(ageMs / 1000)),
+      typingSeconds: item.typingSince ? Math.floor((now - item.typingSince) / 1000) : 0,
+      minutesSinceActivity: ageMs === null ? null : Math.floor(ageMs / 60000)
     };
   }).sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -601,12 +657,97 @@ function formatModuleMessage(name, data) {
   ].join("\n");
 }
 
+const jarvisPreviousResponses = new Map();
+
+function getResponseText(response) {
+  if (response && typeof response.output_text === "string" && response.output_text.trim()) return response.output_text.trim();
+  const parts = [];
+  for (const item of (response && response.output) || []) {
+    if (item.type === "message" && Array.isArray(item.content)) {
+      for (const content of item.content) if (content.type === "output_text" && content.text) parts.push(content.text);
+    }
+  }
+  return parts.join("\n").trim();
+}
+
+async function answerJarvisQuestion(chatId, fromId, question) {
+  if (!OPENAI_API_KEY) {
+    await sendTelegramText(chatId, "JARVIS AI is not connected yet. Add OPENAI_API_KEY to the Render environment. Your Telegram bot token is separate and remains unchanged.");
+    return;
+  }
+  await sendTelegramText(chatId, "🤖 JARVIS is checking live R&R Team systems...");
+  const labels = ["W2R", "R2W", "SRN"];
+  const actions = ["dashboard", "r2w-dashboard", "srn-dashboard"];
+  const settled = await Promise.allSettled(actions.map((action) => getAppsScriptModule(action)));
+  const modules = settled.map((item, index) => item.status === "fulfilled"
+    ? { module: labels[index], status: "ONLINE", required: safeCount(item.value.totalRequired),
+        scanned: safeCount(item.value.totalScanned), pending: safeCount(item.value.totalPending),
+        today: safeCount(item.value.totalTodayScanned), operators: item.value.nameWise || {} }
+    : { module: labels[index], status: "ERROR", error: String(item.reason && item.reason.message || item.reason).slice(0, 180) });
+
+  const operators = getOperatorActivity().map((item) => ({
+    name: item.name, module: item.module, page: item.page, status: item.status,
+    idleSeconds: item.idleSeconds, typingSeconds: item.typingSeconds,
+    scansToday: item.scansToday, errors: item.errors
+  }));
+  const liveSnapshot = {
+    checkedAt: new Date().toISOString(),
+    render: { status: "ONLINE", uptimeSeconds: Math.floor(process.uptime()) },
+    telegram: { configured: Boolean(BOT_TOKEN && CHAT_ID), webhookConfigured: Boolean(TELEGRAM_WEBHOOK_SECRET) },
+    modules,
+    operatorPresence: operators,
+    telemetry: {
+      lastScanAt: monitorState.lastScanAt ? new Date(monitorState.lastScanAt).toISOString() : null,
+      eventCounts: monitorState.eventCounts,
+      idleAlertThresholdMinutes: monitorIdleMinutes
+    }
+  };
+  const previous = jarvisPreviousResponses.get(String(fromId));
+  const payload = {
+    model: JARVIS_MODEL,
+    instructions: [
+      "You are JARVIS, the conversational operations monitor for R&R Team's STARK QR warehouse system.",
+      "Answer the administrator's normal-language question clearly and naturally; do not force slash commands.",
+      "Use only the live snapshot supplied in the current message for claims about current system state.",
+      "Never invent scan counts, operator states, failures, timings, or causes. If telemetry is missing, say it is not being received yet.",
+      "Explain likely causes as hypotheses, not confirmed facts. For slow dashboards, distinguish Apps Script latency from Render uptime when the snapshot does not contain enough evidence.",
+      "Operator states: TYPING means the scanner page reported serial-field input activity; SCANNING means the W2R page reported an add-scan action; PAGE ACTIVE means the page has recent interaction; IDLE means no recent activity; PAGE HIDDEN means the tab is hidden; LOGGED OUT means a logout event was received.",
+      "Do not claim R2W or SRN page-level typing/idle telemetry unless those pages are included in the snapshot.",
+      "Never expose API keys, bot tokens, secrets, or internal credentials. Keep the answer concise and useful."
+    ].join(" "),
+    input: "Administrator question:\n" + String(question).slice(0, 1500) +
+      "\n\nCurrent live system snapshot (JSON):\n" + JSON.stringify(liveSnapshot),
+    max_output_tokens: 650
+  };
+  if (previous) payload.previous_response_id = previous;
+  try {
+    const response = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + OPENAI_API_KEY },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(45000)
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data && data.error && data.error.message || "OpenAI request failed with HTTP " + response.status);
+    const answer = getResponseText(data);
+    if (!answer) throw new Error("JARVIS received an empty AI response");
+    if (data.id) {
+      jarvisPreviousResponses.set(String(fromId), data.id);
+      if (jarvisPreviousResponses.size > 100) jarvisPreviousResponses.delete(jarvisPreviousResponses.keys().next().value);
+    }
+    await sendTelegramText(chatId, "🤖 JARVIS\n\n" + answer);
+  } catch (error) {
+    console.error("JARVIS AI response failed:", String(error.message || error).slice(0, 250));
+    await sendTelegramText(chatId, "JARVIS could not complete that check. " + String(error.message || error).slice(0, 350));
+  }
+}
+
 async function handleTelegramCommand(message) {
   const chatId = message && message.chat && message.chat.id;
   const fromId = message && message.from && message.from.id;
   const chatType = message && message.chat && message.chat.type;
   const rawText = String(message && message.text || "").trim();
-  if (!chatId || !fromId || !rawText.startsWith("/")) return;
+  if (!chatId || !fromId || !rawText) return;
   const command = rawText.split(/\s+/)[0].split("@")[0].toLowerCase();
 
   // Safe setup command: reveals only the sender's own ID in a private chat.
@@ -628,6 +769,11 @@ async function handleTelegramCommand(message) {
   }
   if (!TELEGRAM_ADMIN_IDS.has(String(fromId))) {
     await sendTelegramText(chatId, "Access restricted. Your Telegram account is not an authorized R&R Team admin.");
+    return;
+  }
+
+  if (!rawText.startsWith("/")) {
+    await answerJarvisQuestion(chatId, fromId, rawText);
     return;
   }
 
@@ -838,6 +984,34 @@ async function handleTelegramCommand(message) {
 
 app.get("/healthz", (_req, res) => {
   res.json({ success: true, service: "R&R Team Telegram API", uptimeSeconds: Math.floor(process.uptime()) });
+});
+
+// Low-sensitivity scanner presence telemetry. Never accepts or stores serial-number values.
+const presenceRate = new Map();
+app.post("/api/monitor/presence", async (req, res) => {
+  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
+  const now = Date.now();
+  const recent = (presenceRate.get(ip) || []).filter((time) => now - time < 60000);
+  if (recent.length >= 30) return res.status(429).json({ success: false, error: "Presence rate limit exceeded" });
+  recent.push(now);
+  presenceRate.set(ip, recent);
+  const body = req.body || {};
+  const operator = cleanOperator(body.operator);
+  const moduleName = String(body.module || "UNKNOWN").toUpperCase().slice(0, 8);
+  const state = String(body.state || "").toUpperCase();
+  if (!operator || operator === "Unknown" || !["TYPING", "FOCUSED", "SCANNING", "IDLE", "PAGE_HIDDEN"].includes(state)) {
+    return res.status(400).json({ success: false, error: "Invalid presence payload" });
+  }
+  try {
+    const result = await recordMonitoringEvent({
+      type: "presence", operator, module: moduleName, state,
+      page: String(body.page || "Scanner").slice(0, 40)
+    });
+    return res.json({ success: true, ...result });
+  } catch (error) {
+    console.error("Presence telemetry error:", error.message);
+    return res.status(500).json({ success: false, error: "Unable to record scanner presence" });
+  }
 });
 
 // Apps Script/scanner telemetry authenticated with the existing REPORT_SECRET.

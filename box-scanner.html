@@ -2027,5 +2027,47 @@ function goBack(){
 
 </script>
 
+
+<!-- Private operational telemetry: records activity state only; never reads or sends field contents. -->
+<script>
+(function(){
+  const endpoint="https://starkqr-oq7x.onrender.com/api/monitor/presence";
+  const operator=String(document.getElementById("operator")?.value || document.getElementById("operatorName")?.textContent || sessionStorage.getItem("wms_user") || "").trim();
+  if(!operator || operator==="Loading...") return;
+  const page=(location.pathname.split("/").pop() || "W2R Scanner").slice(0,40);
+  const moduleName="W2R";
+  const serial=document.getElementById("serialInput");
+  let state="FOCUSED", lastSent=0, typingTimer=null, idleTimer=null;
+  function send(next,force){
+    state=next; const now=Date.now(); if(!force && now-lastSent<4000)return; lastSent=now;
+    const payload={operator,module:moduleName,page,state};
+    fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),keepalive:true}).catch(()=>{});
+  }
+  function markActive(){
+    if(document.hidden)return;
+    send(document.activeElement===serial && state==="TYPING"?"TYPING":"FOCUSED",true);
+    clearTimeout(idleTimer);
+    idleTimer=setTimeout(()=>send("IDLE",true),60000);
+  }
+  document.addEventListener("visibilitychange",()=>send(document.hidden?"PAGE_HIDDEN":"FOCUSED",true));
+  window.addEventListener("focus",markActive);
+  window.addEventListener("blur",()=>send("IDLE",true));
+  document.addEventListener("pointerdown",markActive,{passive:true});
+  document.addEventListener("keydown",markActive,{passive:true});
+  if(serial){
+    serial.addEventListener("input",()=>{send("TYPING",true);clearTimeout(typingTimer);clearTimeout(idleTimer);typingTimer=setTimeout(()=>{send("FOCUSED",true);idleTimer=setTimeout(()=>send("IDLE",true),60000)},3500)});
+    serial.addEventListener("focus",markActive);
+    serial.addEventListener("blur",()=>send("FOCUSED",true));
+  }
+  if(typeof window.addSerial==="function"){
+    const originalAddSerial=window.addSerial;
+    window.addSerial=function(){send("SCANNING",true);const result=originalAddSerial.apply(this,arguments);setTimeout(()=>{if(!document.hidden)send("FOCUSED",true)},2500);return result};
+  }
+  send("FOCUSED",true);
+  idleTimer=setTimeout(()=>send("IDLE",true),60000);
+  setInterval(()=>{if(document.hidden)send("PAGE_HIDDEN",true);else send(state, true)},15000);
+  window.addEventListener("pagehide",()=>send("PAGE_HIDDEN",true));
+})();
+</script>
 </body>
 </html>
