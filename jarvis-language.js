@@ -127,10 +127,10 @@ export function jarvisSmallTalk(value, language = "en") {
       ? "ನಮಸ್ಕಾರ! ನಾನು JARVIS. R&R ತಂಡದ ಮಾನಿಟರಿಂಗ್, W2R, R2W, SRN ಮತ್ತು ಸಾಮಾನ್ಯ ಪ್ರಶ್ನೆಗಳಲ್ಲಿ ಸಹಾಯ ಮಾಡಲು ಸಿದ್ಧನಿದ್ದೇನೆ. ಏನು ತಿಳಿದುಕೊಳ್ಳಬೇಕು?"
       : "Hello! I'm JARVIS. I'm here to help with R&R Team monitoring, W2R, R2W, SRN, and general questions. What would you like to know?";
   }
-  if (/\b(thank you|thanks|ಧನ್ಯವಾದ|ಧನ್ಯವಾದಗಳು)\b/.test(String(value || "").toLowerCase())) {
+  if (/\\b(thank you|thanks)\\b/.test(String(value || "").toLowerCase()) || /ಧನ್ಯವಾದ/.test(String(value || ""))) {
     return language === "kn" ? "ಸ್ವಾಗತ! ಇನ್ನೇನಾದರೂ ಸಹಾಯ ಬೇಕಿದ್ದರೆ ಕೇಳಿ." : "You're welcome! Ask me anything else you need.";
   }
-  if (/\b(who are you|ನೀನು ಯಾರು|ನೀವು ಯಾರು)\b/.test(String(value || "").toLowerCase())) {
+  if (/\\b(who are you)\\b/.test(String(value || "").toLowerCase()) || /ನೀನು ಯಾರು|ನೀವು ಯಾರು/.test(String(value || ""))) {
     return language === "kn" ? "ನಾನು JARVIS, R&R ತಂಡದ ಖಾಸಗಿ ಮಾನಿಟರಿಂಗ್ ಸಹಾಯಕ." : "I'm JARVIS, the private monitoring assistant for the R&R Team.";
   }
   return null;
