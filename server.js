@@ -922,13 +922,13 @@ function answerJarvisFromSnapshot(question, snapshot) {
     }
     const history = snapshot.history || [];
     if (!history.length) return "No JARVIS monitoring events were recorded for that period.";
-    return "JARVIS MONITORING HISTORY (latest first)\\n\\n" +
+    return "JARVIS MONITORING HISTORY (latest first)\n\n" +
       history.slice(0, 25).map((item) =>
         "• " + item.at + " — " + item.operator + " — " + item.module +
         " — " + String(item.event || "").replace(/_/g, " ") +
         (item.state ? " (" + item.state + ")" : "") +
         (item.page ? " — " + item.page : "")
-      ).join("\\n");
+      ).join("\n");
   }
 
   const fmtPeople = (items) => items.length ? items.slice(0, 20).map((o) => {
@@ -1019,10 +1019,10 @@ async function answerJarvisQuestion(chatId, fromId, question) {
     }
   };
   if (monitorPool && monitorDatabaseStatus.connected &&
-      /\\b(history|yesterday|last|previous|earlier|past)\\b/i.test(question)) {
+      /\b(history|yesterday|last|previous|earlier|past)\b/i.test(question)) {
     try {
       let historyResult;
-      if (/\\byesterday\\b/i.test(question)) {
+      if (/\byesterday\b/i.test(question)) {
         historyResult = await monitorPool.query(`
           SELECT event_type, operator, module, state, page, occurred_at
           FROM jarvis_monitor_events
@@ -1030,7 +1030,7 @@ async function answerJarvisQuestion(chatId, fromId, question) {
             AND occurred_at < (date_trunc('day', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')
           ORDER BY occurred_at DESC LIMIT 40
         `);
-      } else if (/\\blast hour\\b/i.test(question)) {
+      } else if (/\blast hour\b/i.test(question)) {
         historyResult = await monitorPool.query(`
           SELECT event_type, operator, module, state, page, occurred_at
           FROM jarvis_monitor_events
