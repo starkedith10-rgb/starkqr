@@ -1,10 +1,6 @@
 import express from "express";
 import sharp from "sharp";
 import { timingSafeEqual } from "node:crypto";
-import pg from "pg";
-
-const { Pool } = pg;
-
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const BOT_TOKEN = process.env.BOT_TOKEN;
@@ -393,17 +389,7 @@ let lastRenderHealthAlertAt = 0;
 
 // PostgreSQL is the durable store for JARVIS monitoring. The service remains
 // operational without DATABASE_URL, but monitoring history then stays in memory.
-const monitorPool = process.env.DATABASE_URL
-  ? new Pool({
-      connectionString: process.env.DATABASE_URL,
-      max: 5,
-      idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 5000,
-      ...(String(process.env.DATABASE_SSL || "").toLowerCase() === "true"
-        ? { ssl: { rejectUnauthorized: false } }
-        : {})
-    })
-  : null;
+const monitorPool = null;
 const monitorDatabaseStatus = {
   configured: Boolean(monitorPool),
   connected: false,
