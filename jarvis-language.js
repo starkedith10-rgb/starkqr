@@ -130,7 +130,7 @@ export function jarvisSmallTalk(value, language = "en") {
   if (/\\b(thank you|thanks)\\b/.test(String(value || "").toLowerCase()) || /ಧನ್ಯವಾದ/.test(String(value || ""))) {
     return language === "kn" ? "ಸ್ವಾಗತ! ಇನ್ನೇನಾದರೂ ಸಹಾಯ ಬೇಕಿದ್ದರೆ ಕೇಳಿ." : "You're welcome! Ask me anything else you need.";
   }
-  if (/\\b(who are you)\\b/.test(String(value || "").toLowerCase()) || /ನೀನು ಯಾರು|ನೀವು ಯಾರು/.test(String(value || ""))) {
+  if (/\b(who are you)\b/.test(String(value || "").toLowerCase()) || /ನೀನು ಯಾರು|ನೀವು ಯಾರು/.test(String(value || ""))) {
     return language === "kn" ? "ನಾನು JARVIS, R&R ತಂಡದ ಖಾಸಗಿ ಮಾನಿಟರಿಂಗ್ ಸಹಾಯಕ." : "I'm JARVIS, the private monitoring assistant for the R&R Team.";
   }
   return null;
