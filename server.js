@@ -7,6 +7,8 @@ const PORT = Number(process.env.PORT) || 3000;
 const BOT_TOKEN = process.env.BOT_TOKEN;
 const CHAT_ID = process.env.CHAT_ID;
 const REPORT_SECRET = process.env.REPORT_SECRET;
+const OPENAI_API_KEY = process.env.OPENAI_API_KEY || "";
+const JARVIS_MODEL = process.env.JARVIS_MODEL || "gpt-6.2-sol";
 
 // Set ALLOWED_ORIGIN in Render to the exact URL of your Render Static Site.
 // Apps Script server-to-server requests do not send an Origin header.
@@ -38,7 +40,7 @@ app.use((req, res, next) => {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Jarvis-Key");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
   }
 
   if (req.method === "OPTIONS") {
@@ -384,7 +386,6 @@ const monitorState = {
   eventCounts: { login: 0, scan_success: 0, scan_error: 0, logout: 0, heartbeat: 0, lr_completed: 0 },
   idleAlertSent: false
 };
-const JARVIS_ACCESS_KEY = process.env.JARVIS_ACCESS_KEY || "";
 let lastRenderHealthAlertAt = 0;
 
 function formatNumber(value) {
@@ -655,6 +656,91 @@ function formatModuleMessage(name, data) {
   ].join("\n");
 }
 
+const jarvisPreviousResponses = new Map();
+
+function getResponseText(response) {
+  if (response && typeof response.output_text === "string" && response.output_text.trim()) return response.output_text.trim();
+  const parts = [];
+  for (const item of (response && response.output) || []) {
+    if (item.type === "message" && Array.isArray(item.content)) {
+      for (const content of item.content) if (content.type === "output_text" && content.text) parts.push(content.text);
+    }
+  }
+  return parts.join("\n").trim();
+}
+
+async function answerJarvisQuestion(chatId, fromId, question) {
+  if (!OPENAI_API_KEY) {
+    await sendTelegramText(chatId, "JARVIS AI is not connected yet. Add OPENAI_API_KEY to the Render environment. Your Telegram bot token is separate and remains unchanged.");
+    return;
+  }
+  await sendTelegramText(chatId, "🤖 JARVIS is checking live R&R Team systems...");
+  const labels = ["W2R", "R2W", "SRN"];
+  const actions = ["dashboard", "r2w-dashboard", "srn-dashboard"];
+  const settled = await Promise.allSettled(actions.map((action) => getAppsScriptModule(action)));
+  const modules = settled.map((item, index) => item.status === "fulfilled"
+    ? { module: labels[index], status: "ONLINE", required: safeCount(item.value.totalRequired),
+        scanned: safeCount(item.value.totalScanned), pending: safeCount(item.value.totalPending),
+        today: safeCount(item.value.totalTodayScanned), operators: item.value.nameWise || {} }
+    : { module: labels[index], status: "ERROR", error: String(item.reason && item.reason.message || item.reason).slice(0, 180) });
+
+  const operators = getOperatorActivity().map((item) => ({
+    name: item.name, module: item.module, page: item.page, status: item.status,
+    idleSeconds: item.idleSeconds, typingSeconds: item.typingSeconds,
+    scansToday: item.scansToday, errors: item.errors
+  }));
+  const liveSnapshot = {
+    checkedAt: new Date().toISOString(),
+    render: { status: "ONLINE", uptimeSeconds: Math.floor(process.uptime()) },
+    telegram: { configured: Boolean(BOT_TOKEN && CHAT_ID), webhookConfigured: Boolean(TELEGRAM_WEBHOOK_SECRET) },
+    modules,
+    operatorPresence: operators,
+    telemetry: {
+      lastScanAt: monitorState.lastScanAt ? new Date(monitorState.lastScanAt).toISOString() : null,
+      eventCounts: monitorState.eventCounts,
+      idleAlertThresholdMinutes: monitorIdleMinutes
+    }
+  };
+  const previous = jarvisPreviousResponses.get(String(fromId));
+  const payload = {
+    model: JARVIS_MODEL,
+    instructions: [
+      "You are JARVIS, the conversational operations monitor for R&R Team's STARK QR warehouse system.",
+      "Answer the administrator's normal-language question clearly and naturally; do not force slash commands.",
+      "Use only the live snapshot supplied in the current message for claims about current system state.",
+      "Never invent scan counts, operator states, failures, timings, or causes. If telemetry is missing, say it is not being received yet.",
+      "Explain likely causes as hypotheses, not confirmed facts. For slow dashboards, distinguish Apps Script latency from Render uptime when the snapshot does not contain enough evidence.",
+      "Operator states: TYPING means the scanner page reported serial-field input activity; SCANNING means the W2R page reported an add-scan action; PAGE ACTIVE means the page has recent interaction; IDLE means no recent activity; PAGE HIDDEN means the tab is hidden; LOGGED OUT means a logout event was received.",
+      "Do not claim R2W or SRN page-level typing/idle telemetry unless those pages are included in the snapshot.",
+      "Never expose API keys, bot tokens, secrets, or internal credentials. Keep the answer concise and useful."
+    ].join(" "),
+    input: "Administrator question:\n" + String(question).slice(0, 1500) +
+      "\n\nCurrent live system snapshot (JSON):\n" + JSON.stringify(liveSnapshot),
+    max_output_tokens: 650
+  };
+  if (previous) payload.previous_response_id = previous;
+  try {
+    const response = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + OPENAI_API_KEY },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(45000)
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data && data.error && data.error.message || "OpenAI request failed with HTTP " + response.status);
+    const answer = getResponseText(data);
+    if (!answer) throw new Error("JARVIS received an empty AI response");
+    if (data.id) {
+      jarvisPreviousResponses.set(String(fromId), data.id);
+      if (jarvisPreviousResponses.size > 100) jarvisPreviousResponses.delete(jarvisPreviousResponses.keys().next().value);
+    }
+    await sendTelegramText(chatId, "🤖 JARVIS\n\n" + answer);
+  } catch (error) {
+    console.error("JARVIS AI response failed:", String(error.message || error).slice(0, 250));
+    await sendTelegramText(chatId, "JARVIS could not complete that check. " + String(error.message || error).slice(0, 350));
+  }
+}
+
 async function handleTelegramCommand(message) {
   const chatId = message && message.chat && message.chat.id;
   const fromId = message && message.from && message.from.id;
@@ -682,6 +768,11 @@ async function handleTelegramCommand(message) {
   }
   if (!TELEGRAM_ADMIN_IDS.has(String(fromId))) {
     await sendTelegramText(chatId, "Access restricted. Your Telegram account is not an authorized R&R Team admin.");
+    return;
+  }
+
+  if (!rawText.startsWith("/")) {
+    await answerJarvisQuestion(chatId, fromId, rawText);
     return;
   }
 
@@ -892,48 +983,6 @@ async function handleTelegramCommand(message) {
 
 app.get("/healthz", (_req, res) => {
   res.json({ success: true, service: "R&R Team Telegram API", uptimeSeconds: Math.floor(process.uptime()) });
-});
-
-// JARVIS live monitoring API. Protect this read-only admin view with a separate Render secret.
-app.get("/api/jarvis/status", async (req, res) => {
-  const supplied = String(req.headers["x-jarvis-key"] || "");
-  if (!JARVIS_ACCESS_KEY || supplied.length !== JARVIS_ACCESS_KEY.length ||
-      !timingSafeEqual(Buffer.from(supplied), Buffer.from(JARVIS_ACCESS_KEY))) {
-    return res.status(401).json({ success: false, error: "JARVIS access denied. Configure JARVIS_ACCESS_KEY in Render." });
-  }
-
-  const labels = ["W2R", "R2W", "SRN"];
-  const actions = ["dashboard", "r2w-dashboard", "srn-dashboard"];
-  const checks = await Promise.all(actions.map(async (action, index) => {
-    const started = Date.now();
-    try {
-      const data = await getAppsScriptModule(action);
-      return { name: labels[index], status: "ONLINE", latencyMs: Date.now() - started,
-        required: safeCount(data.totalRequired), scanned: safeCount(data.totalScanned),
-        pending: safeCount(data.totalPending), today: safeCount(data.totalTodayScanned) };
-    } catch (error) {
-      return { name: labels[index], status: "ERROR", latencyMs: Date.now() - started,
-        error: String(error.message || error).slice(0, 180) };
-    }
-  }));
-  const now = Date.now();
-  res.setHeader("Cache-Control", "no-store");
-  return res.json({
-    success: true,
-    checkedAt: new Date(now).toISOString(),
-    server: { status: "ONLINE", uptimeSeconds: Math.floor(process.uptime()), node: process.version },
-    telegram: { configured: Boolean(BOT_TOKEN && CHAT_ID), webhookConfigured: Boolean(TELEGRAM_WEBHOOK_SECRET) },
-    appsScript: checks,
-    telemetry: {
-      lastScanAt: monitorState.lastScanAt ? new Date(monitorState.lastScanAt).toISOString() : null,
-      lastEventAt: monitorState.lastEventAt ? new Date(monitorState.lastEventAt).toISOString() : null,
-      eventCounts: monitorState.eventCounts,
-      idleThresholdMinutes: monitorIdleMinutes,
-      errorThreshold: monitorErrorThreshold,
-      errorWindowMinutes: monitorErrorWindowMinutes
-    },
-    operators: getOperatorActivity()
-  });
 });
 
 // Low-sensitivity scanner presence telemetry. Never accepts or stores serial-number values.
