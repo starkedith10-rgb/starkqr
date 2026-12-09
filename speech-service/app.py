@@ -1,4 +1,4 @@
-import os, secrets, subprocess, tempfile, sys
+import os, secrets, subprocess, tempfile, sys, shutil
 from pathlib import Path
 from fastapi import FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.responses import Response
@@ -20,25 +20,51 @@ class Speak(BaseModel):
 
 @app.get("/healthz")
 def health():
-    return {"success":True,"service":"JARVIS free speech","whisper_model":Path(WHISPER_MODEL).exists(),
-            "english_tts_model":(MODEL_DIR/"en").exists(),"kannada_tts_model":(MODEL_DIR/"kn").exists(),
+    return {"success":True,"service":"JARVIS free speech",
+            "whisper_model":Path(WHISPER_MODEL).exists(),
+            "whisper_binary":Path(WHISPER_BIN).exists(),
+            "whisper_executable":os.access(WHISPER_BIN,os.X_OK),
+            "ffmpeg_available":shutil.which("ffmpeg") is not None,
+            "english_tts_model":(MODEL_DIR/"en").exists(),
+            "kannada_tts_model":(MODEL_DIR/"kn").exists(),
             "secret_configured":bool(SECRET)}
 
 @app.post("/transcribe")
 async def transcribe(file:UploadFile=File(...),x_jarvis_speech_secret:str|None=Header(default=None)):
     auth(x_jarvis_speech_secret)
     audio=await file.read()
-    if not audio or len(audio)>20*1024*1024: raise HTTPException(status_code=413,detail="Audio empty or larger than 20 MB.")
+    if not audio or len(audio)>20*1024*1024:
+        raise HTTPException(status_code=413,detail="Audio empty or larger than 20 MB.")
     with tempfile.TemporaryDirectory(prefix="jarvis-asr-") as td:
         d=Path(td); src=d/"input.ogg"; wav=d/"input.wav"; prefix=d/"transcript"; src.write_bytes(audio)
-        cv=subprocess.run(["ffmpeg","-nostdin","-y","-i",str(src),"-ar","16000","-ac","1","-c:a","pcm_s16le",str(wav)],capture_output=True,text=True,timeout=30)
-        if cv.returncode: raise HTTPException(status_code=422,detail="Telegram audio could not be decoded.")
+        try:
+            cv=subprocess.run(["ffmpeg","-nostdin","-y","-i",str(src),"-ar","16000","-ac","1","-c:a","pcm_s16le",str(wav)],capture_output=True,text=True,timeout=30)
+        except Exception as e:
+            print("JARVIS_FFMPEG_EXCEPTION",repr(e),flush=True)
+            raise HTTPException(status_code=500,detail="Audio decoder error: "+str(e)[:500])
+        if cv.returncode:
+            diagnostic=(cv.stderr or cv.stdout or "No ffmpeg diagnostic output")[-700:]
+            print("JARVIS_FFMPEG_FAILED",diagnostic,flush=True)
+            raise HTTPException(status_code=422,detail="Telegram audio could not be decoded: "+diagnostic)
         cmd=[WHISPER_BIN,"-m",WHISPER_MODEL,"-f",str(wav),"-otxt","-of",str(prefix),"-nt","-np","-l","auto","-t","1"]
-        try: result=subprocess.run(cmd,capture_output=True,text=True,timeout=100)
-        except subprocess.TimeoutExpired: raise HTTPException(status_code=504,detail="Speech recognition timed out.")
+        try:
+            result=subprocess.run(cmd,capture_output=True,text=True,timeout=100)
+        except subprocess.TimeoutExpired:
+            print("JARVIS_WHISPER_TIMEOUT",flush=True)
+            raise HTTPException(status_code=504,detail="Speech recognition timed out.")
+        except Exception as e:
+            print("JARVIS_WHISPER_EXCEPTION",repr(e),flush=True)
+            raise HTTPException(status_code=500,detail="Whisper could not start: "+str(e)[:500])
         txt=prefix.with_suffix(".txt")
         transcript=txt.read_text(encoding="utf-8").strip() if txt.exists() else ""
-        if result.returncode and not transcript: raise HTTPException(status_code=500,detail="Whisper recognition failed.")
+        if result.returncode:
+            diagnostic=(result.stderr or result.stdout or "No Whisper diagnostic output")[-700:]
+            print("JARVIS_WHISPER_FAILED exit_code=",result.returncode,"diagnostic=",diagnostic,flush=True)
+            raise HTTPException(status_code=500,detail="Whisper failed (exit "+str(result.returncode)+"): "+diagnostic)
+        if not transcript:
+            diagnostic=(result.stderr or result.stdout or "Whisper returned no transcript.")[-500:]
+            print("JARVIS_WHISPER_EMPTY",diagnostic,flush=True)
+            raise HTTPException(status_code=422,detail="No speech detected. "+diagnostic)
         return {"success":True,"text":transcript[:3000]}
 
 @app.post("/synthesize")
