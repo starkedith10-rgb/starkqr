@@ -736,7 +736,7 @@ async function sendJarvisVoice(chatId, text, language) {
 async function sendJarvisReply(chatId, message, language, voiceReply) {
   const reply = String(message || "").trim().slice(0, 3900);
   if (reply) await sendTelegramText(chatId, "🤖 JARVIS\n\n" + reply);
-  if (voiceReply && reply) {
+  if (voiceReply && reply && jarvisSpeechConfigured()) {
     try { await sendJarvisVoice(chatId, reply, language); }
     catch (error) {
       console.error("JARVIS voice reply failed:", String(error.message || error).slice(0, 300));
@@ -1351,7 +1351,7 @@ async function handleTelegramCommand(message) {
 
   if (!rawText) return;
   if (!rawText.startsWith("/")) {
-    await answerJarvisQuestion(chatId, fromId, rawText);
+    await answerJarvisQuestion(chatId, fromId, rawText, { voiceReply: true });
     return;
   }
 
