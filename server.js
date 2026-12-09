@@ -1369,7 +1369,8 @@ async function handleTelegramCommand(message) {
       "/monitor — Monitoring thresholds and last scan status",
       "/setidle 15 — Set no-scanning alert threshold",
       "/seterrors 3 10 — Set repeated-error threshold and window",
-      "Send a voice note in English or Kannada — JARVIS replies with text and voice",\n      "/help — Show commands"
+      "Send a voice note in English or Kannada — JARVIS replies with text and voice",
+      "/help — Show commands"
     ].join("\n"));
     return;
   }
