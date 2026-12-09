@@ -1,4 +1,4 @@
-import os, secrets, subprocess, tempfile, sys, shutil
+import os, secrets, subprocess, tempfile, sys, shutil, time
 from pathlib import Path
 from fastapi import FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.responses import Response
@@ -46,15 +46,18 @@ async def transcribe(file:UploadFile=File(...),x_jarvis_speech_secret:str|None=H
             diagnostic=(cv.stderr or cv.stdout or "No ffmpeg diagnostic output")[-700:]
             print("JARVIS_FFMPEG_FAILED",diagnostic,flush=True)
             raise HTTPException(status_code=422,detail="Telegram audio could not be decoded: "+diagnostic)
-        cmd=[WHISPER_BIN,"-m",WHISPER_MODEL,"-f",str(wav),"-otxt","-of",str(prefix),"-nt","-np","-l","auto","-t","1"]
+        cmd=[WHISPER_BIN,"-m",WHISPER_MODEL,"-f",str(wav),"-otxt","-of",str(prefix),"-nt","-np","-l","auto","-t","2","-bs","1","-bo","1"]
+        started=time.monotonic()
         try:
-            result=subprocess.run(cmd,capture_output=True,text=True,timeout=100)
+            result=subprocess.run(cmd,capture_output=True,text=True,timeout=240)
         except subprocess.TimeoutExpired:
-            print("JARVIS_WHISPER_TIMEOUT",flush=True)
-            raise HTTPException(status_code=504,detail="Speech recognition timed out.")
+            elapsed=round(time.monotonic()-started,1)
+            print("JARVIS_WHISPER_TIMEOUT seconds=",elapsed,flush=True)
+            raise HTTPException(status_code=504,detail=f"Speech recognition timed out after {elapsed} seconds.")
         except Exception as e:
             print("JARVIS_WHISPER_EXCEPTION",repr(e),flush=True)
             raise HTTPException(status_code=500,detail="Whisper could not start: "+str(e)[:500])
+        print("JARVIS_WHISPER_FINISHED seconds=",round(time.monotonic()-started,1),"exit_code=",result.returncode,flush=True)
         txt=prefix.with_suffix(".txt")
         transcript=txt.read_text(encoding="utf-8").strip() if txt.exists() else ""
         if result.returncode:
