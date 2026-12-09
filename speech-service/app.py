@@ -33,7 +33,7 @@ async def transcribe(file:UploadFile=File(...),x_jarvis_speech_secret:str|None=H
         d=Path(td); src=d/"input.ogg"; wav=d/"input.wav"; prefix=d/"transcript"; src.write_bytes(audio)
         cv=subprocess.run(["ffmpeg","-nostdin","-y","-i",str(src),"-ar","16000","-ac","1","-c:a","pcm_s16le",str(wav)],capture_output=True,text=True,timeout=30)
         if cv.returncode: raise HTTPException(status_code=422,detail="Telegram audio could not be decoded.")
-        cmd=[WHISPER_BIN,"-m",WHISPER_MODEL,"-f",str(wav),"-otxt","-of",str(prefix),"-nt","-np","-t","1"]
+        cmd=[WHISPER_BIN,"-m",WHISPER_MODEL,"-f",str(wav),"-otxt","-of",str(prefix),"-nt","-np","-l","auto","-t","1"]
         try: result=subprocess.run(cmd,capture_output=True,text=True,timeout=100)
         except subprocess.TimeoutExpired: raise HTTPException(status_code=504,detail="Speech recognition timed out.")
         txt=prefix.with_suffix(".txt")
