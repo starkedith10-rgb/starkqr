@@ -40,7 +40,7 @@ function statusClass(ok){return ok?"status":"status bad"}
 async function refresh(){
  if(!accessKey)return;
  try{
-  const r=await fetch(API_BASE+"/api/jarvis/status",{headers:{"x-jarvis-key":accessKey,"Cache-Control":"no-cache"}});
+  const r=await fetch(API_BASE+"/api/jarvis/status",{headers:{"x-jarvis-key":accessKey}});
   const d=await r.json();
   if(!r.ok)throw new Error(d.error||"Access denied");
   latest=d;$("gate").style.display="none";$("connection").textContent="● LIVE CONNECTION";$("connection").className="pill live";
