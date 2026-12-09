@@ -1,6 +1,7 @@
 import express from "express";
 import sharp from "sharp";
 import { timingSafeEqual } from "node:crypto";
+import { detectJarvisLanguage, normalizeJarvisLanguageText, localizeJarvisReply, jarvisSmallTalk } from "./jarvis-language.js";
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const BOT_TOKEN = process.env.BOT_TOKEN;
@@ -983,19 +984,14 @@ function jarvisFormatModule(module) {
 const jarvisConversationContexts = new Map();
 
 function jarvisNormalizeQuestion(value) {
-  let q = String(value || "").toLowerCase()
-    .replace(/[’']/g, "")
-    .replace(/[^a-z0-9\s-]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-
+  let q = normalizeJarvisLanguageText(String(value || "").replace(/[’']/g, ""));
   const corrections = {
     "scannng": "scanning", "scaning": "scanning", "scannning": "scanning",
     "opreator": "operator", "operater": "operator", "opertor": "operator",
     "performnce": "performance", "perfromance": "performance",
     "pendng": "pending", "pendig": "pending", "actve": "active",
     "idel": "idle", "inactve": "inactive", "dashbord": "dashboard",
-    "heath": "health", "sttaus": "status", "sttaus": "status"
+    "heath": "health", "sttaus": "status"
   };
   return q.split(" ").map((word) => corrections[word] || word).join(" ");
 }
@@ -1153,7 +1149,15 @@ function answerJarvisFromSnapshot(question, snapshot, previousContext = {}) {
   return "I couldn't confidently identify that request. Ask about operators, scanner performance, monitoring history or system health, and I'll check the available live data.";
 }
 async function answerJarvisQuestion(chatId, fromId, question) {
-  await sendTelegramText(chatId, "🤖 JARVIS is checking live R&R Team systems...");
+  const language = detectJarvisLanguage(question);
+  const smallTalk = jarvisSmallTalk(question, language);
+  if (smallTalk) {
+    await sendTelegramText(chatId, "🤖 JARVIS\n\n" + smallTalk);
+    return;
+  }
+  await sendTelegramText(chatId, language === "kn"
+    ? "🤖 JARVIS ಲೈವ್ R&R ತಂಡದ ಮಾಹಿತಿಯನ್ನು ಪರಿಶೀಲಿಸುತ್ತಿದೆ..."
+    : "🤖 JARVIS is checking live R&R Team systems...");
   const previousContext = jarvisConversationContexts.get(String(chatId)) || {};
   const classifiedQuestion = classifyJarvisIntent(question, previousContext);
   jarvisConversationContexts.set(String(chatId), {
@@ -1216,7 +1220,7 @@ async function answerJarvisQuestion(chatId, fromId, question) {
       jarvisSheetsStatus.lastError = String(error.message || error).slice(0, 250);
     }
   }
-  const answer = answerJarvisFromSnapshot(question, liveSnapshot, previousContext);
+  const answer = localizeJarvisReply(answerJarvisFromSnapshot(question, liveSnapshot, previousContext), language);
   await sendTelegramText(chatId, "🤖 JARVIS\n\n" + answer);
 }
 
