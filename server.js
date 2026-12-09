@@ -1012,6 +1012,7 @@ function classifyJarvisIntent(question, previous = {}) {
   let intent = null;
   if (jarvisHas(q, [/\b(help|what can you do|how to ask|examples|capabilities)\b/])) intent = "help";
   else if (jarvisHas(q, [/\b(history|yesterday|previous|earlier|past events|event log|activity log|last hour|last 24 hours|last 7 days|this week)\b/])) intent = "history";
+  else if (jarvisHas(q, [/\b(last scan|latest scan|most recent scan|when.*scan|recent scan)\b/])) intent = "last_scan";
   else if (jarvisHas(q, [/\b(typing|type|keying|entering|inputting)\b/])) intent = "typing";
   else if (jarvisHas(q, [/\b(idle|inactive|away|not working|not active|no activity|stopped working|not scanning)\b/])) intent = "idle";
   else if (jarvisHas(q, [/\b(who|which|anyone|operators|operator|staff|team members|users)\b/]) &&
@@ -1019,7 +1020,7 @@ function classifyJarvisIntent(question, previous = {}) {
   else if (jarvisHas(q, [/\b(top operator|best operator|most scans|highest scans|operator ranking|operator performance|who scanned|scanned the most|operator wise|operator-wise)\b/])) intent = "operator_ranking";
   else if (jarvisHas(q, [/\b(slow|loading|latency|delay|taking time|takes long)\b/])) intent = "speed";
   else if (jarvisHas(q, [/\b(telegram|bot|message delivery|report delivery|webhook)\b/])) intent = "telegram";
-  else if (jarvisHas(q, [/\b(website|site|server|render|health|database|google sheets|connection|connected|online|offline|down|system status|system working)\b/])) intent = "health";
+  else if (jarvisHas(q, [/\b(website|site|server|render|health|database|google sheets|connection|connected|online|offline|down|system status|system working|not working|error|failed|problem|issue)\b/])) intent = "health";
   else if (jarvisHas(q, [/\b(pending|scanned|scan count|required|quantity|progress|performance|achievement|completion|report|dashboard|today total|overall|how many)\b/])) intent = "performance";
 
   // Short follow-up questions inherit the previous subject, while an explicit
@@ -1088,6 +1089,12 @@ function answerJarvisFromSnapshot(question, snapshot, previousContext = {}) {
     return "IDLE / INACTIVE OPERATORS\n\n" + fmtPeople(idle) +
       (hidden.length ? "\n\nPAGE HIDDEN / SWITCHED AWAY\n" + fmtPeople(hidden) : "") +
       "\n\nIdle status is based on the scanner page telemetry received by JARVIS.";
+  }
+  if (intent === "last_scan") {
+    const lastScan = snapshot.telemetry && snapshot.telemetry.lastScanAt;
+    return lastScan
+      ? "LAST SUCCESSFUL SCAN EVENT\n\n" + new Date(lastScan).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })
+      : "JARVIS has not received a successful scan event since this monitoring service started.";
   }
   if (intent === "typing") {
     return "OPERATORS TYPING IN SCANNER PAGES\n\n" + fmtPeople(typing) +
@@ -1209,7 +1216,7 @@ async function answerJarvisQuestion(chatId, fromId, question) {
       jarvisSheetsStatus.lastError = String(error.message || error).slice(0, 250);
     }
   }
-  const answer = answerJarvisFromSnapshot(question, liveSnapshot);
+  const answer = answerJarvisFromSnapshot(question, liveSnapshot, previousContext);
   await sendTelegramText(chatId, "🤖 JARVIS\n\n" + answer);
 }
 
