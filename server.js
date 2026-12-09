@@ -657,24 +657,91 @@ function formatModuleMessage(name, data) {
   ].join("\n");
 }
 
-const jarvisPreviousResponses = new Map();
+function jarvisFormatModule(module) {
+  if (module.status !== "ONLINE") return module.module + ": ERROR — " + (module.error || "Dashboard data unavailable");
+  const required = safeCount(module.required);
+  const scanned = safeCount(module.scanned);
+  const pending = safeCount(module.pending);
+  const today = safeCount(module.today);
+  const pct = required ? (scanned / required * 100).toFixed(1) : "0.0";
+  return module.module + " — Scanned " + formatNumber(scanned) +
+    " / Required " + formatNumber(required) + " (" + pct + "%), Pending " +
+    formatNumber(pending) + ", Today " + formatNumber(today);
+}
 
-function getResponseText(response) {
-  if (response && typeof response.output_text === "string" && response.output_text.trim()) return response.output_text.trim();
-  const parts = [];
-  for (const item of (response && response.output) || []) {
-    if (item.type === "message" && Array.isArray(item.content)) {
-      for (const content of item.content) if (content.type === "output_text" && content.text) parts.push(content.text);
-    }
+function answerJarvisFromSnapshot(question, snapshot) {
+  const q = String(question || "").toLowerCase();
+  const modules = snapshot.modules || [];
+  const operators = snapshot.operatorPresence || [];
+  const moduleMatch = q.match(/\b(w2r|r2w|srn)\b/i);
+  const selected = moduleMatch && modules.find((m) => m.module.toLowerCase() === moduleMatch[1].toLowerCase());
+  const online = modules.filter((m) => m.status === "ONLINE").length;
+  const failed = modules.filter((m) => m.status !== "ONLINE");
+  const active = operators.filter((o) => ["SCANNING", "TYPING", "FOCUSED", "PAGE ACTIVE"].includes(String(o.activityState || o.status || "").toUpperCase()));
+  const idle = operators.filter((o) => String(o.activityState || o.status || "").toUpperCase() === "IDLE");
+  const typing = operators.filter((o) => String(o.activityState || o.status || "").toUpperCase() === "TYPING");
+  const hidden = operators.filter((o) => String(o.activityState || o.status || "").toUpperCase() === "PAGE_HIDDEN");
+  const fmtPeople = (items) => items.length ? items.slice(0, 20).map((o) => {
+    const state = String(o.activityState || o.status || "UNKNOWN").toUpperCase();
+    const seconds = state === "IDLE" ? Number(o.idleSeconds || 0) : Number(o.typingSeconds || 0);
+    const duration = seconds > 0 ? " (" + Math.floor(seconds / 60) + "m " + (seconds % 60) + "s)" : "";
+    return "• " + (o.name || "Unknown operator") + " — " + (o.module || "Unknown module") + " — " + state + duration;
+  }).join("\n") : "No operator presence telemetry has been received yet.";
+
+  if (/\b(who|which|what).*(scann|active)|\bcurrently scann|\bactive operator/.test(q)) {
+    return "CURRENT OPERATOR ACTIVITY\n\n" + fmtPeople(active) +
+      (operators.length ? "\n\nTracked operators: " + operators.length : "");
   }
-  return parts.join("\n").trim();
+  if (/\b(idle|inactive|not working|not active)\b/.test(q)) {
+    return "IDLE OPERATORS\n\n" + fmtPeople(idle) +
+      (hidden.length ? "\n\nPAGE HIDDEN\n" + fmtPeople(hidden) : "");
+  }
+  if (/\b(typing|entering|keying)\b/.test(q)) {
+    return "OPERATORS TYPING IN THE SCANNER\n\n" + fmtPeople(typing) +
+      "\n\nTyping telemetry records activity only; serial-number contents are not collected.";
+  }
+  if (selected && /\b(status|performance|pending|scanned|today|progress|quantity|report)\b/.test(q)) {
+    return jarvisFormatModule(selected);
+  }
+  if (/\b(w2r|r2w|srn|module|modules|overall|dashboard|performance|pending|scanned|progress|report|today)\b/.test(q)) {
+    const totals = modules.filter((m) => m.status === "ONLINE");
+    const required = totals.reduce((n, m) => n + safeCount(m.required), 0);
+    const scanned = totals.reduce((n, m) => n + safeCount(m.scanned), 0);
+    const pending = totals.reduce((n, m) => n + safeCount(m.pending), 0);
+    const today = totals.reduce((n, m) => n + safeCount(m.today), 0);
+    const pct = required ? (scanned / required * 100).toFixed(1) : "0.0";
+    return "R&R TEAM LIVE PERFORMANCE\n\n" +
+      "Modules connected: " + online + "/3" + (failed.length ? "\nModules with errors: " + failed.map((m) => m.module).join(", ") : "") +
+      "\nRequired: " + formatNumber(required) + "\nScanned: " + formatNumber(scanned) +
+      "\nToday: " + formatNumber(today) + "\nPending: " + formatNumber(pending) +
+      "\nAchievement: " + pct + "%\n\n" +
+      modules.map(jarvisFormatModule).join("\n\n");
+  }
+  if (/\b(website|site|server|render|health|working|online|down|status)\b/.test(q)) {
+    return "R&R TEAM SYSTEM HEALTH\n\nRender process: ONLINE (uptime " +
+      Math.floor(snapshot.render.uptimeSeconds / 60) + " minutes)\nTelegram bot: " +
+      (snapshot.telegram.configured ? "Configured" : "Not fully configured") +
+      "\nDashboard modules: " + online + "/3 connected" +
+      (failed.length ? "\nErrors: " + failed.map((m) => m.module + " — " + m.error).join("\n") : "\nNo dashboard errors were returned in this check.") +
+      "\nOperator telemetry: " + operators.length + " tracked.";
+  }
+  if (/\b(slow|loading|latency|delay|taking time)\b/.test(q)) {
+    return "DASHBOARD SPEED CHECK\n\nRender process is online (uptime " +
+      Math.floor(snapshot.render.uptimeSeconds / 60) + " minutes). Dashboard requests connected: " +
+      online + "/3." + (failed.length ? "\nFailed requests: " + failed.map((m) => m.module + " — " + m.error).join("\n") :
+      "\nAll dashboard requests returned data in this check.") +
+      "\nThis monitor does not yet record per-request response times, so it cannot confirm the exact source of slowness.";
+  }
+  if (/\b(telegram|bot|message|report).*(sent|send|delivered|success)|\b(sent|delivered).*(telegram|report)/.test(q)) {
+    return "TELEGRAM STATUS\n\nBot configuration: " +
+      (snapshot.telegram.configured ? "Configured" : "Not fully configured") +
+      "\nWebhook secret configured: " + (snapshot.telegram.webhookConfigured ? "Yes" : "No") +
+      "\nThis live status check cannot verify historical report delivery. Check the report's send log or Telegram chat for confirmation.";
+  }
+  return "I'm JARVIS, your R&R Team system monitor. I can answer questions about website health, W2R/R2W/SRN performance, pending quantities, active operators, idle time, typing activity, dashboard loading checks and Telegram configuration.\n\nTry asking: “Which operators are idle?” or “Show R2W performance.”";
 }
 
 async function answerJarvisQuestion(chatId, fromId, question) {
-  if (!OPENAI_API_KEY) {
-    await sendTelegramText(chatId, "JARVIS AI is not connected yet. Add OPENAI_API_KEY to the Render environment. Your Telegram bot token is separate and remains unchanged.");
-    return;
-  }
   await sendTelegramText(chatId, "🤖 JARVIS is checking live R&R Team systems...");
   const labels = ["W2R", "R2W", "SRN"];
   const actions = ["dashboard", "r2w-dashboard", "srn-dashboard"];
@@ -684,10 +751,9 @@ async function answerJarvisQuestion(chatId, fromId, question) {
         scanned: safeCount(item.value.totalScanned), pending: safeCount(item.value.totalPending),
         today: safeCount(item.value.totalTodayScanned), operators: item.value.nameWise || {} }
     : { module: labels[index], status: "ERROR", error: String(item.reason && item.reason.message || item.reason).slice(0, 180) });
-
   const operators = getOperatorActivity().map((item) => ({
     name: item.name, module: item.module, page: item.page, status: item.status,
-    idleSeconds: item.idleSeconds, typingSeconds: item.typingSeconds,
+    activityState: item.activityState, idleSeconds: item.idleSeconds, typingSeconds: item.typingSeconds,
     scansToday: item.scansToday, errors: item.errors
   }));
   const liveSnapshot = {
@@ -702,44 +768,8 @@ async function answerJarvisQuestion(chatId, fromId, question) {
       idleAlertThresholdMinutes: monitorIdleMinutes
     }
   };
-  const previous = jarvisPreviousResponses.get(String(fromId));
-  const payload = {
-    model: JARVIS_MODEL,
-    instructions: [
-      "You are JARVIS, the conversational operations monitor for R&R Team's STARK QR warehouse system.",
-      "Answer the administrator's normal-language question clearly and naturally; do not force slash commands.",
-      "Use only the live snapshot supplied in the current message for claims about current system state.",
-      "Never invent scan counts, operator states, failures, timings, or causes. If telemetry is missing, say it is not being received yet.",
-      "Explain likely causes as hypotheses, not confirmed facts. For slow dashboards, distinguish Apps Script latency from Render uptime when the snapshot does not contain enough evidence.",
-      "Operator states: TYPING means the scanner page reported serial-field input activity; SCANNING means the W2R page reported an add-scan action; PAGE ACTIVE means the page has recent interaction; IDLE means no recent activity; PAGE HIDDEN means the tab is hidden; LOGGED OUT means a logout event was received.",
-      "Do not claim R2W or SRN page-level typing/idle telemetry unless those pages are included in the snapshot.",
-      "Never expose API keys, bot tokens, secrets, or internal credentials. Keep the answer concise and useful."
-    ].join(" "),
-    input: "Administrator question:\n" + String(question).slice(0, 1500) +
-      "\n\nCurrent live system snapshot (JSON):\n" + JSON.stringify(liveSnapshot),
-    max_output_tokens: 650
-  };
-  if (previous) payload.previous_response_id = previous;
-  try {
-    const response = await fetch("https://api.openai.com/v1/responses", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + OPENAI_API_KEY },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(45000)
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data && data.error && data.error.message || "OpenAI request failed with HTTP " + response.status);
-    const answer = getResponseText(data);
-    if (!answer) throw new Error("JARVIS received an empty AI response");
-    if (data.id) {
-      jarvisPreviousResponses.set(String(fromId), data.id);
-      if (jarvisPreviousResponses.size > 100) jarvisPreviousResponses.delete(jarvisPreviousResponses.keys().next().value);
-    }
-    await sendTelegramText(chatId, "🤖 JARVIS\n\n" + answer);
-  } catch (error) {
-    console.error("JARVIS AI response failed:", String(error.message || error).slice(0, 250));
-    await sendTelegramText(chatId, "JARVIS could not complete that check. " + String(error.message || error).slice(0, 350));
-  }
+  const answer = answerJarvisFromSnapshot(question, liveSnapshot);
+  await sendTelegramText(chatId, "🤖 JARVIS\n\n" + answer);
 }
 
 async function handleTelegramCommand(message) {
