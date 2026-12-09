@@ -9,11 +9,8 @@ const CHAT_ID = process.env.CHAT_ID;
 const REPORT_SECRET = process.env.REPORT_SECRET;
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY || "";
 const JARVIS_MODEL = process.env.JARVIS_MODEL || "gpt-6.2-sol";
-const ELEVENLABS_API_KEY = String(process.env.ELEVENLABS_API_KEY || "").trim();
-const JARVIS_ENGLISH_VOICE_ID = String(process.env.JARVIS_ENGLISH_VOICE_ID || "Fahco4VZzobUeiPqni1S").trim(); // Archer
-const JARVIS_KANNADA_VOICE_ID = String(process.env.JARVIS_KANNADA_VOICE_ID || "jtyEMdWULw6XHzgQFVCt").trim(); // Srivatsa
-const JARVIS_TTS_MODEL = String(process.env.JARVIS_TTS_MODEL || "eleven_v4").trim();
-const JARVIS_STT_MODEL = String(process.env.JARVIS_STT_MODEL || "scribe_v2").trim();
+const JARVIS_SPEECH_URL = String(process.env.JARVIS_SPEECH_URL || "").trim().replace(/\/+$/, "");
+const JARVIS_SPEECH_SECRET = String(process.env.JARVIS_SPEECH_SECRET || "").trim();
 
 // Set ALLOWED_ORIGIN in Render to the exact URL of your Render Static Site.
 // Apps Script server-to-server requests do not send an Origin header.
@@ -688,23 +685,16 @@ function formatNumber(value) {
 }
 
 
-function elevenLabsConfigured() {
-  return Boolean(ELEVENLABS_API_KEY && JARVIS_ENGLISH_VOICE_ID && JARVIS_KANNADA_VOICE_ID);
+function jarvisSpeechConfigured() {
+  return Boolean(JARVIS_SPEECH_URL && JARVIS_SPEECH_SECRET);
 }
 
 async function fetchTelegramVoiceFile(fileId) {
-  const metaResponse = await fetch("https://api.telegram.org/bot" + BOT_TOKEN + "/getFile?file_id=" + encodeURIComponent(fileId), {
-    signal: AbortSignal.timeout(15000)
-  });
+  const metaResponse = await fetch("https://api.telegram.org/bot" + BOT_TOKEN + "/getFile?file_id=" + encodeURIComponent(fileId), { signal: AbortSignal.timeout(15000) });
   const meta = await metaResponse.json();
-  if (!metaResponse.ok || !meta.ok || !meta.result?.file_path) {
-    throw new Error(meta.description || "Telegram could not locate the voice message");
-  }
-  const fileSize = Number(meta.result.file_size || 0);
-  if (fileSize > 20 * 1024 * 1024) throw new Error("Voice message is larger than Telegram's 20 MB bot download limit.");
-  const fileResponse = await fetch("https://api.telegram.org/file/bot" + BOT_TOKEN + "/" + meta.result.file_path, {
-    signal: AbortSignal.timeout(30000)
-  });
+  if (!metaResponse.ok || !meta.ok || !meta.result?.file_path) throw new Error(meta.description || "Telegram could not locate the voice message");
+  if (Number(meta.result.file_size || 0) > 20 * 1024 * 1024) throw new Error("Voice message is larger than 20 MB.");
+  const fileResponse = await fetch("https://api.telegram.org/file/bot" + BOT_TOKEN + "/" + meta.result.file_path, { signal: AbortSignal.timeout(30000) });
   if (!fileResponse.ok) throw new Error("Unable to download the Telegram voice message");
   const audio = Buffer.from(await fileResponse.arrayBuffer());
   if (!audio.length || audio.length > 20 * 1024 * 1024) throw new Error("Voice message is empty or too large.");
@@ -712,66 +702,52 @@ async function fetchTelegramVoiceFile(fileId) {
 }
 
 async function transcribeJarvisVoice(audioBuffer) {
+  if (!jarvisSpeechConfigured()) throw new Error("The free JARVIS speech service is not connected.");
   const form = new FormData();
   form.append("file", new Blob([audioBuffer], { type: "audio/ogg" }), "telegram-voice.ogg");
-  form.append("model_id", JARVIS_STT_MODEL);
-  form.append("tag_audio_events", "false");
-  const response = await fetch("https://api.elevenlabs.io/v1/speech-to-text", {
-    method: "POST",
-    headers: { "xi-api-key": ELEVENLABS_API_KEY },
-    body: form,
-    signal: AbortSignal.timeout(60000)
+  const response = await fetch(JARVIS_SPEECH_URL + "/transcribe", {
+    method: "POST", headers: { "x-jarvis-speech-secret": JARVIS_SPEECH_SECRET }, body: form,
+    signal: AbortSignal.timeout(120000)
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.detail?.message || data.detail || data.message || "ElevenLabs speech recognition failed (HTTP " + response.status + ")");
+  if (!response.ok) throw new Error(data.detail || data.error || "Speech recognition failed (HTTP " + response.status + ")");
   return String(data.text || "").trim();
 }
 
 async function sendJarvisVoice(chatId, text, language) {
-  const voiceId = language === "kn" ? JARVIS_KANNADA_VOICE_ID : JARVIS_ENGLISH_VOICE_ID;
-  const endpoint = "https://api.elevenlabs.io/v1/text-to-speech/" + encodeURIComponent(voiceId) + "?output_format=mp3_44100_128";
-  const response = await fetch(endpoint, {
+  if (!jarvisSpeechConfigured()) throw new Error("The free JARVIS speech service is not connected.");
+  const response = await fetch(JARVIS_SPEECH_URL + "/synthesize", {
     method: "POST",
-    headers: { "xi-api-key": ELEVENLABS_API_KEY, "Content-Type": "application/json", "Accept": "audio/mpeg" },
-    body: JSON.stringify({
-      text: String(text).slice(0, 1200),
-      model_id: JARVIS_TTS_MODEL,
-      voice_settings: { stability: 0.62, similarity_boost: 0.78, style: 0.18, use_speaker_boost: true }
-    }),
-    signal: AbortSignal.timeout(60000)
+    headers: { "Content-Type": "application/json", "x-jarvis-speech-secret": JARVIS_SPEECH_SECRET },
+    body: JSON.stringify({ text: String(text).slice(0, 1000), language: language === "kn" ? "kn" : "en" }),
+    signal: AbortSignal.timeout(120000)
   });
-  if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    throw new Error("ElevenLabs voice generation failed (HTTP " + response.status + "): " + detail.slice(0, 220));
-  }
+  if (!response.ok) throw new Error("Free voice generation failed (HTTP " + response.status + "): " + (await response.text().catch(() => "")).slice(0, 200));
   const audio = Buffer.from(await response.arrayBuffer());
-  if (!audio.length) throw new Error("ElevenLabs returned an empty audio response.");
+  if (!audio.length) throw new Error("Speech service returned empty audio.");
   const form = new FormData();
   form.append("chat_id", String(chatId));
-  form.append("voice", new Blob([audio], { type: "audio/mpeg" }), "jarvis-reply.mp3");
-  const telegramResponse = await fetch("https://api.telegram.org/bot" + BOT_TOKEN + "/sendVoice", { method: "POST", body: form, signal: AbortSignal.timeout(30000) });
-  const telegramData = await telegramResponse.json().catch(() => ({}));
-  if (!telegramResponse.ok || !telegramData.ok) throw new Error(telegramData.description || "Telegram voice delivery failed");
+  form.append("voice", new Blob([audio], { type: "audio/ogg" }), "jarvis-reply.ogg");
+  const sent = await fetch("https://api.telegram.org/bot" + BOT_TOKEN + "/sendVoice", { method: "POST", body: form, signal: AbortSignal.timeout(30000) });
+  const data = await sent.json().catch(() => ({}));
+  if (!sent.ok || !data.ok) throw new Error(data.description || "Telegram voice delivery failed");
 }
 
 async function sendJarvisReply(chatId, message, language, voiceReply) {
   const reply = String(message || "").trim().slice(0, 3900);
-  if (reply) await sendTelegramText(chatId, "🤖 JARVIS\n\n" + reply);
+  if (reply) await sendTelegramText(chatId, "🤖 JARVIS\\n\\n" + reply);
   if (voiceReply && reply) {
-    try {
-      await sendJarvisVoice(chatId, reply, language);
-    } catch (error) {
+    try { await sendJarvisVoice(chatId, reply, language); }
+    catch (error) {
       console.error("JARVIS voice reply failed:", String(error.message || error).slice(0, 300));
-      await sendTelegramText(chatId, language === "kn"
-        ? "ಧ್ವನಿ ಉತ್ತರ ಈಗ ಲಭ್ಯವಿಲ್ಲ. ಮೇಲಿನ ಪಠ್ಯ ಉತ್ತರವನ್ನು ನೋಡಿ."
-        : "Voice reply is temporarily unavailable. Please use the text reply above.");
+      await sendTelegramText(chatId, language === "kn" ? "ಧ್ವನಿ ಉತ್ತರ ಈಗ ಲಭ್ಯವಿಲ್ಲ. ಮೇಲಿನ ಪಠ್ಯ ಉತ್ತರವನ್ನು ನೋಡಿ." : "Voice reply is temporarily unavailable. Please use the text reply above.");
     }
   }
 }
 
 async function handleTelegramVoiceMessage(message, chatId) {
-  if (!elevenLabsConfigured()) {
-    await sendTelegramText(chatId, "🎙️ JARVIS voice is not configured yet. Add ELEVENLABS_API_KEY to Render, then restart the service.");
+  if (!jarvisSpeechConfigured()) {
+    await sendTelegramText(chatId, "🎙️ Free JARVIS voice service is not connected yet. Text chat is still available.");
     return;
   }
   const voice = message.voice;
@@ -781,14 +757,19 @@ async function handleTelegramVoiceMessage(message, chatId) {
     return;
   }
   await sendTelegramText(chatId, "🎙️ JARVIS is listening...");
-  const audio = await fetchTelegramVoiceFile(voice.file_id);
-  const transcript = await transcribeJarvisVoice(audio);
-  if (!transcript) {
-    await sendTelegramText(chatId, "I couldn't hear clear speech. Please try again, a little closer to the microphone.");
-    return;
+  try {
+    const audio = await fetchTelegramVoiceFile(voice.file_id);
+    const transcript = await transcribeJarvisVoice(audio);
+    if (!transcript) {
+      await sendTelegramText(chatId, "I couldn't hear clear speech. Please try again, closer to the microphone.");
+      return;
+    }
+    await sendTelegramText(chatId, "📝 I heard: " + transcript.slice(0, 3000));
+    await answerJarvisQuestion(chatId, message.from.id, transcript, { voiceReply: true });
+  } catch (error) {
+    console.error("JARVIS voice input failed:", String(error.message || error).slice(0, 300));
+    await sendTelegramText(chatId, "Voice recognition is temporarily unavailable. You can still type your question. " + String(error.message || error).slice(0, 180));
   }
-  await sendTelegramText(chatId, "📝 I heard: " + transcript.slice(0, 3000));
-  await answerJarvisQuestion(chatId, message.from.id, transcript, { voiceReply: true });
 }
 
 async function sendTelegramText(chatId, message) {
