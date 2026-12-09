@@ -916,6 +916,21 @@ function answerJarvisFromSnapshot(question, snapshot) {
   const idle = operators.filter((o) => String(o.activityState || o.status || "").toUpperCase() === "IDLE");
   const typing = operators.filter((o) => String(o.activityState || o.status || "").toUpperCase() === "TYPING");
   const hidden = operators.filter((o) => String(o.activityState || o.status || "").toUpperCase() === "PAGE_HIDDEN");
+  if (/\\b(history|yesterday|last|previous|earlier|past)\\b/.test(q)) {
+    if (!snapshot.historyConnected) {
+      return "MONITORING HISTORY IS NOT AVAILABLE. Connect DATABASE_URL to enable persistent history.";
+    }
+    const history = snapshot.history || [];
+    if (!history.length) return "No JARVIS monitoring events were recorded for that period.";
+    return "JARVIS MONITORING HISTORY (latest first)\\n\\n" +
+      history.slice(0, 25).map((item) =>
+        "• " + item.at + " — " + item.operator + " — " + item.module +
+        " — " + String(item.event || "").replace(/_/g, " ") +
+        (item.state ? " (" + item.state + ")" : "") +
+        (item.page ? " — " + item.page : "")
+      ).join("\\n");
+  }
+
   const fmtPeople = (items) => items.length ? items.slice(0, 20).map((o) => {
     const state = String(o.activityState || o.status || "UNKNOWN").toUpperCase();
     const seconds = state === "IDLE" ? Number(o.idleSeconds || 0) : Number(o.typingSeconds || 0);
@@ -1003,6 +1018,47 @@ async function answerJarvisQuestion(chatId, fromId, question) {
       idleAlertThresholdMinutes: monitorIdleMinutes
     }
   };
+  if (monitorPool && monitorDatabaseStatus.connected &&
+      /\\b(history|yesterday|last|previous|earlier|past)\\b/i.test(question)) {
+    try {
+      let historyResult;
+      if (/\\byesterday\\b/i.test(question)) {
+        historyResult = await monitorPool.query(`
+          SELECT event_type, operator, module, state, page, occurred_at
+          FROM jarvis_monitor_events
+          WHERE occurred_at >= ((date_trunc('day', NOW() AT TIME ZONE 'Asia/Kolkata') - INTERVAL '1 day') AT TIME ZONE 'Asia/Kolkata')
+            AND occurred_at < (date_trunc('day', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')
+          ORDER BY occurred_at DESC LIMIT 40
+        `);
+      } else if (/\\blast hour\\b/i.test(question)) {
+        historyResult = await monitorPool.query(`
+          SELECT event_type, operator, module, state, page, occurred_at
+          FROM jarvis_monitor_events
+          WHERE occurred_at >= NOW() - INTERVAL '1 hour'
+          ORDER BY occurred_at DESC LIMIT 40
+        `);
+      } else {
+        historyResult = await monitorPool.query(`
+          SELECT event_type, operator, module, state, page, occurred_at
+          FROM jarvis_monitor_events
+          WHERE occurred_at >= NOW() - INTERVAL '7 days'
+          ORDER BY occurred_at DESC LIMIT 40
+        `);
+      }
+      liveSnapshot.history = historyResult.rows.map((row) => ({
+        event: row.event_type,
+        operator: row.operator,
+        module: row.module,
+        state: row.state,
+        page: row.page,
+        at: new Date(row.occurred_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })
+      }));
+      liveSnapshot.historyConnected = true;
+    } catch (error) {
+      liveSnapshot.history = [];
+      liveSnapshot.historyConnected = false;
+    }
+  }
   const answer = answerJarvisFromSnapshot(question, liveSnapshot);
   await sendTelegramText(chatId, "🤖 JARVIS\n\n" + answer);
 }
