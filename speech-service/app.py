@@ -87,7 +87,11 @@ def synthesize(payload:Speak,x_jarvis_speech_secret:str|None=Header(default=None
             audio=engine.synthesize(text,voice="male")
             engine.save_wav(audio,str(wav))
             del engine
-        except Exception as e: raise HTTPException(status_code=500,detail=f"TTS failed: {str(e)[:160]}")
+        except Exception as e:
+            import traceback
+            print("JARVIS_TTS_FAILED", repr(e), flush=True)
+            traceback.print_exc()
+            raise HTTPException(status_code=500,detail=f"TTS failed: {type(e).__name__}: {str(e)[:300]}")
         cv=subprocess.run(["ffmpeg","-nostdin","-y","-i",str(wav),"-c:a","libopus","-b:a","48k","-vbr","on","-application","voip",str(ogg)],capture_output=True,text=True,timeout=30)
         if cv.returncode or not ogg.exists(): raise HTTPException(status_code=500,detail="Could not encode Telegram voice reply.")
         return Response(content=ogg.read_bytes(),media_type="audio/ogg",headers={"Content-Disposition": 'attachment; filename="jarvis-reply.ogg"'})
