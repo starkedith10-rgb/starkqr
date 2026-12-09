@@ -1084,45 +1084,26 @@ async function answerJarvisQuestion(chatId, fromId, question) {
       idleAlertThresholdMinutes: monitorIdleMinutes
     }
   };
-  if (monitorPool && monitorDatabaseStatus.connected &&
+  if (jarvisSheetsStatus.configured &&
       /\b(history|yesterday|last|previous|earlier|past)\b/i.test(question)) {
     try {
-      let historyResult;
-      if (/\byesterday\b/i.test(question)) {
-        historyResult = await monitorPool.query(`
-          SELECT event_type, operator, module, state, page, occurred_at
-          FROM jarvis_monitor_events
-          WHERE occurred_at >= ((date_trunc('day', NOW() AT TIME ZONE 'Asia/Kolkata') - INTERVAL '1 day') AT TIME ZONE 'Asia/Kolkata')
-            AND occurred_at < (date_trunc('day', NOW() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')
-          ORDER BY occurred_at DESC LIMIT 40
-        `);
-      } else if (/\blast hour\b/i.test(question)) {
-        historyResult = await monitorPool.query(`
-          SELECT event_type, operator, module, state, page, occurred_at
-          FROM jarvis_monitor_events
-          WHERE occurred_at >= NOW() - INTERVAL '1 hour'
-          ORDER BY occurred_at DESC LIMIT 40
-        `);
-      } else {
-        historyResult = await monitorPool.query(`
-          SELECT event_type, operator, module, state, page, occurred_at
-          FROM jarvis_monitor_events
-          WHERE occurred_at >= NOW() - INTERVAL '7 days'
-          ORDER BY occurred_at DESC LIMIT 40
-        `);
-      }
-      liveSnapshot.history = historyResult.rows.map((row) => ({
-        event: row.event_type,
-        operator: row.operator,
-        module: row.module,
-        state: row.state,
-        page: row.page,
-        at: new Date(row.occurred_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })
-      }));
+      const period = /\byesterday\b/i.test(question) ? "yesterday"
+        : (/\blast hour\b/i.test(question) ? "last_hour" : "7_days");
+      const stored = await postJarvisSheets("read", { view: "history", period, limit: 40 });
+      liveSnapshot.history = Array.isArray(stored.history) ? stored.history.map((row) => ({
+        event: row.eventType || row.event || "monitor_event",
+        operator: row.operator || "Unknown",
+        module: row.module || "UNKNOWN",
+        state: row.state || "",
+        page: row.page || "",
+        at: row.timestamp || row.at || ""
+      })) : [];
       liveSnapshot.historyConnected = true;
     } catch (error) {
       liveSnapshot.history = [];
       liveSnapshot.historyConnected = false;
+      jarvisSheetsStatus.connected = false;
+      jarvisSheetsStatus.lastError = String(error.message || error).slice(0, 250);
     }
   }
   const answer = answerJarvisFromSnapshot(question, liveSnapshot);
