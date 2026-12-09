@@ -1,7 +1,7 @@
 import os, secrets, subprocess, tempfile, sys
 from pathlib import Path
 from fastapi import FastAPI, File, Header, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from pydantic import BaseModel
 
 MODEL_DIR=Path(os.getenv("JARVIS_TTS_MODEL_DIR","/opt/jarvis-models"))
@@ -61,4 +61,4 @@ def synthesize(payload:Speak,x_jarvis_speech_secret:str|None=Header(default=None
         except Exception as e: raise HTTPException(status_code=500,detail=f"TTS failed: {str(e)[:160]}")
         cv=subprocess.run(["ffmpeg","-nostdin","-y","-i",str(wav),"-c:a","libopus","-b:a","48k","-vbr","on","-application","voip",str(ogg)],capture_output=True,text=True,timeout=30)
         if cv.returncode or not ogg.exists(): raise HTTPException(status_code=500,detail="Could not encode Telegram voice reply.")
-        return FileResponse(ogg,media_type="audio/ogg",filename="jarvis-reply.ogg")
+        return Response(content=ogg.read_bytes(),media_type="audio/ogg",headers={"Content-Disposition": 'attachment; filename="jarvis-reply.ogg"'})
