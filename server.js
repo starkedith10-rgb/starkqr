@@ -486,7 +486,7 @@ async function recordMonitoringEvent(event) {
 
   if (type === "presence") {
     const current = monitorState.operators.get(operator) || { name: operator, loginAt: now, lastSeenAt: now, lastScanAt: 0, scansToday: 0, module: moduleName, errors: 0 };
-    const state = ["TYPING", "FOCUSED", "IDLE", "PAGE_HIDDEN"].includes(String(event.state || "").toUpperCase())
+    const state = ["TYPING", "FOCUSED", "SCANNING", "IDLE", "PAGE_HIDDEN"].includes(String(event.state || "").toUpperCase())
       ? String(event.state).toUpperCase() : "FOCUSED";
     current.lastSeenAt = now;
     current.presenceAt = now;
@@ -521,6 +521,7 @@ function getOperatorActivity() {
     let status = "IDLE";
     if (item.loggedOutAt) status = "LOGGED OUT";
     else if (presenceFresh && item.activityState === "TYPING") status = "TYPING";
+    else if (presenceFresh && item.activityState === "SCANNING") status = "SCANNING";
     else if (presenceFresh && item.activityState === "FOCUSED") status = "PAGE ACTIVE";
     else if (item.lastScanAt && now - item.lastScanAt <= monitorIdleMinutes * 60000) status = "SCANNING";
     else if (ageMs !== null && ageMs <= 45000) status = "PAGE OPEN";
@@ -932,7 +933,7 @@ app.post("/api/monitor/presence", async (req, res) => {
   const operator = cleanOperator(body.operator);
   const moduleName = String(body.module || "UNKNOWN").toUpperCase().slice(0, 8);
   const state = String(body.state || "").toUpperCase();
-  if (!operator || operator === "Unknown" || !["TYPING", "FOCUSED", "IDLE", "PAGE_HIDDEN"].includes(state)) {
+  if (!operator || operator === "Unknown" || !["TYPING", "FOCUSED", "SCANNING", "IDLE", "PAGE_HIDDEN"].includes(state)) {
     return res.status(400).json({ success: false, error: "Invalid presence payload" });
   }
   try {
