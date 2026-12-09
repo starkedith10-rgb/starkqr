@@ -980,24 +980,97 @@ function jarvisFormatModule(module) {
     formatNumber(pending) + ", Today " + formatNumber(today);
 }
 
-function answerJarvisFromSnapshot(question, snapshot) {
-  const q = String(question || "").toLowerCase();
+const jarvisConversationContexts = new Map();
+
+function jarvisNormalizeQuestion(value) {
+  let q = String(value || "").toLowerCase()
+    .replace(/[’']/g, "")
+    .replace(/[^a-z0-9\s-]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  const corrections = {
+    "scannng": "scanning", "scaning": "scanning", "scannning": "scanning",
+    "opreator": "operator", "operater": "operator", "opertor": "operator",
+    "performnce": "performance", "perfromance": "performance",
+    "pendng": "pending", "pendig": "pending", "actve": "active",
+    "idel": "idle", "inactve": "inactive", "dashbord": "dashboard",
+    "heath": "health", "sttaus": "status", "sttaus": "status"
+  };
+  return q.split(" ").map((word) => corrections[word] || word).join(" ");
+}
+
+function jarvisHas(q, patterns) {
+  return patterns.some((pattern) => pattern.test(q));
+}
+
+function classifyJarvisIntent(question, previous = {}) {
+  const q = jarvisNormalizeQuestion(question);
+  const moduleMatch = q.match(/\b(w2r|r2w|srn)\b/i);
+  const module = moduleMatch ? moduleMatch[1].toUpperCase() : (previous.module || null);
+
+  let intent = null;
+  if (jarvisHas(q, [/\b(help|what can you do|how to ask|examples|capabilities)\b/])) intent = "help";
+  else if (jarvisHas(q, [/\b(history|yesterday|previous|earlier|past events|event log|activity log|last hour|last 24 hours|last 7 days|this week)\b/])) intent = "history";
+  else if (jarvisHas(q, [/\b(last scan|latest scan|most recent scan|when.*scan|recent scan)\b/])) intent = "last_scan";
+  else if (jarvisHas(q, [/\b(typing|type|keying|entering|inputting)\b/])) intent = "typing";
+  else if (jarvisHas(q, [/\b(idle|inactive|away|not working|not active|no activity|stopped working|not scanning)\b/])) intent = "idle";
+  else if (jarvisHas(q, [/\b(who|which|anyone|operators|operator|staff|team members|users)\b/]) &&
+      jarvisHas(q, [/\b(active|working|online|scanning|busy|present|available)\b/])) intent = "active";
+  else if (jarvisHas(q, [/\b(top operator|best operator|most scans|highest scans|operator ranking|operator performance|who scanned|scanned the most|operator wise|operator-wise)\b/])) intent = "operator_ranking";
+  else if (jarvisHas(q, [/\b(slow|loading|latency|delay|taking time|takes long)\b/])) intent = "speed";
+  else if (jarvisHas(q, [/\b(telegram|bot|message delivery|report delivery|webhook)\b/])) intent = "telegram";
+  else if (jarvisHas(q, [/\b(website|site|server|render|health|database|google sheets|connection|connected|online|offline|down|system status|system working|not working|error|failed|problem|issue)\b/])) intent = "health";
+  else if (jarvisHas(q, [/\b(pending|scanned|scan count|required|quantity|progress|performance|achievement|completion|report|dashboard|today total|overall|how many)\b/])) intent = "performance";
+
+  // Short follow-up questions inherit the previous subject, while an explicit
+  // new subject always wins.
+  if (!intent && module && previous.intent) intent = previous.intent;
+  if (!intent && previous.intent && /^(and|what about|how about|also|then|there|that|those)\b/.test(q)) {
+    intent = previous.intent;
+  }
+  if (!intent && module) intent = "performance";
+  return { intent: intent || "unknown", module, normalized: q };
+}
+
+function answerJarvisFromSnapshot(question, snapshot, previousContext = {}) {
+  const classified = classifyJarvisIntent(question, previousContext);
+  const intent = classified.intent;
+  const moduleName = classified.module;
   const modules = snapshot.modules || [];
   const operators = snapshot.operatorPresence || [];
-  const moduleMatch = q.match(/\b(w2r|r2w|srn)\b/i);
-  const selected = moduleMatch && modules.find((m) => m.module.toLowerCase() === moduleMatch[1].toLowerCase());
+  const selected = moduleName && modules.find((m) => String(m.module).toUpperCase() === moduleName);
   const online = modules.filter((m) => m.status === "ONLINE").length;
   const failed = modules.filter((m) => m.status !== "ONLINE");
-  const active = operators.filter((o) => ["SCANNING", "TYPING", "FOCUSED", "PAGE ACTIVE"].includes(String(o.activityState || o.status || "").toUpperCase()));
-  const idle = operators.filter((o) => String(o.activityState || o.status || "").toUpperCase() === "IDLE");
-  const typing = operators.filter((o) => String(o.activityState || o.status || "").toUpperCase() === "TYPING");
-  const hidden = operators.filter((o) => String(o.activityState || o.status || "").toUpperCase() === "PAGE_HIDDEN");
-  if (/\b(history|yesterday|last|previous|earlier|past)\b/.test(q)) {
-    if (!snapshot.historyConnected) {
-      return "MONITORING HISTORY IS NOT AVAILABLE. Connect DATABASE_URL to enable persistent history.";
-    }
+  const stateOf = (o) => String(o.status || o.activityState || "UNKNOWN").toUpperCase();
+  const active = operators.filter((o) => ["SCANNING", "TYPING", "PAGE ACTIVE", "PAGE OPEN", "FOCUSED"].includes(stateOf(o)));
+  const idle = operators.filter((o) => stateOf(o) === "IDLE");
+  const typing = operators.filter((o) => stateOf(o) === "TYPING");
+  const hidden = operators.filter((o) => ["PAGE HIDDEN", "PAGE_HIDDEN"].includes(stateOf(o)));
+
+  const fmtPeople = (items) => items.length ? items.slice(0, 25).map((o) => {
+    const state = stateOf(o);
+    const seconds = state === "IDLE" ? Number(o.idleSeconds || 0) :
+      (state === "TYPING" ? Number(o.typingSeconds || 0) : Number(o.minutesSinceActivity || 0) * 60);
+    const duration = seconds > 0 ? " (" + Math.floor(seconds / 60) + "m " + (seconds % 60) + "s)" : "";
+    return "• " + (o.name || "Unknown operator") + " — " + (o.module || "Unknown module") + " — " + state + duration;
+  }).join("\n") : "No matching operator telemetry is currently available.";
+
+  if (intent === "help") {
+    return "JARVIS CAN HELP WITH\n\n" +
+      "• Operator activity: who is active, idle, typing or away\n" +
+      "• Scanning performance: W2R, R2W, SRN or combined totals\n" +
+      "• Operator ranking: who scanned the most\n" +
+      "• Monitoring history: recent events and yesterday's activity\n" +
+      "• System health: Render, Google Sheets and dashboard connections\n" +
+      "• Dashboard speed: checks module availability (not detailed timing yet)\n\n" +
+      "You can ask naturally, for example: “Is anyone working in W2R?” or “How much is pending in R2W?”";
+  }
+
+  if (intent === "history") {
+    if (!snapshot.historyConnected) return "MONITORING HISTORY IS UNAVAILABLE. The Google Sheets history read did not succeed. Check the JARVIS Sheets connection and Apps Script read permissions.";
     const history = snapshot.history || [];
-    if (!history.length) return "No JARVIS monitoring events were recorded for that period.";
+    if (!history.length) return "No JARVIS monitoring events were recorded for the requested period.";
     return "JARVIS MONITORING HISTORY (latest first)\n\n" +
       history.slice(0, 25).map((item) =>
         "• " + item.at + " — " + item.operator + " — " + item.module +
@@ -1007,29 +1080,42 @@ function answerJarvisFromSnapshot(question, snapshot) {
       ).join("\n");
   }
 
-  const fmtPeople = (items) => items.length ? items.slice(0, 20).map((o) => {
-    const state = String(o.activityState || o.status || "UNKNOWN").toUpperCase();
-    const seconds = state === "IDLE" ? Number(o.idleSeconds || 0) : Number(o.typingSeconds || 0);
-    const duration = seconds > 0 ? " (" + Math.floor(seconds / 60) + "m " + (seconds % 60) + "s)" : "";
-    return "• " + (o.name || "Unknown operator") + " — " + (o.module || "Unknown module") + " — " + state + duration;
-  }).join("\n") : "No operator presence telemetry has been received yet.";
-
-  if (/\b(who|which|what).*(scann|active)|\bcurrently scann|\bactive operator/.test(q)) {
+  if (intent === "active") {
     return "CURRENT OPERATOR ACTIVITY\n\n" + fmtPeople(active) +
-      (operators.length ? "\n\nTracked operators: " + operators.length : "");
+      "\n\nTracked operators: " + operators.length +
+      "\nNote: active means recent scanner-page activity, not necessarily a successful scan.";
   }
-  if (/\b(idle|inactive|not working|not active)\b/.test(q)) {
-    return "IDLE OPERATORS\n\n" + fmtPeople(idle) +
-      (hidden.length ? "\n\nPAGE HIDDEN\n" + fmtPeople(hidden) : "");
+  if (intent === "idle") {
+    return "IDLE / INACTIVE OPERATORS\n\n" + fmtPeople(idle) +
+      (hidden.length ? "\n\nPAGE HIDDEN / SWITCHED AWAY\n" + fmtPeople(hidden) : "") +
+      "\n\nIdle status is based on the scanner page telemetry received by JARVIS.";
   }
-  if (/\b(typing|entering|keying)\b/.test(q)) {
-    return "OPERATORS TYPING IN THE SCANNER\n\n" + fmtPeople(typing) +
-      "\n\nTyping telemetry records activity only; serial-number contents are not collected.";
+  if (intent === "last_scan") {
+    const lastScan = snapshot.telemetry && snapshot.telemetry.lastScanAt;
+    return lastScan
+      ? "LAST SUCCESSFUL SCAN EVENT\n\n" + new Date(lastScan).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })
+      : "JARVIS has not received a successful scan event since this monitoring service started.";
   }
-  if (selected && /\b(status|performance|pending|scanned|today|progress|quantity|report)\b/.test(q)) {
-    return jarvisFormatModule(selected);
+  if (intent === "typing") {
+    return "OPERATORS TYPING IN SCANNER PAGES\n\n" + fmtPeople(typing) +
+      "\n\nOnly typing activity metadata is monitored. Serial and LPN field contents are not collected.";
   }
-  if (/\b(w2r|r2w|srn|module|modules|overall|dashboard|performance|pending|scanned|progress|report|today)\b/.test(q)) {
+  if (intent === "operator_ranking") {
+    const totals = new Map();
+    for (const mod of modules.filter((m) => m.status === "ONLINE")) {
+      const entries = mod.operators && typeof mod.operators === "object" ? Object.entries(mod.operators) : [];
+      for (const [name, qty] of entries) totals.set(name, (totals.get(name) || 0) + safeCount(qty));
+    }
+    const ranking = Array.from(totals.entries()).sort((a, b) => b[1] - a[1]).slice(0, 20);
+    return ranking.length
+      ? "OPERATOR SCAN RANKING (dashboard-reported totals)\n\n" + ranking.map((item, i) => (i + 1) + ". " + item[0] + " — " + formatNumber(item[1])).join("\n")
+      : "Operator scan ranking is not available because the live dashboards returned no operator-wise totals.";
+  }
+  if (intent === "performance" && selected) return jarvisFormatModule(selected);
+  if (intent === "performance" || intent === "unknown") {
+    if (intent === "unknown") {
+      return "I couldn't confidently identify what you want to know. You can ask about operator activity, idle time, typing, W2R/R2W/SRN performance, pending quantity, operator ranking, monitoring history or system health. Try rephrasing in one sentence.";
+    }
     const totals = modules.filter((m) => m.status === "ONLINE");
     const required = totals.reduce((n, m) => n + safeCount(m.required), 0);
     const scanned = totals.reduce((n, m) => n + safeCount(m.scanned), 0);
@@ -1040,35 +1126,44 @@ function answerJarvisFromSnapshot(question, snapshot) {
       "Modules connected: " + online + "/3" + (failed.length ? "\nModules with errors: " + failed.map((m) => m.module).join(", ") : "") +
       "\nRequired: " + formatNumber(required) + "\nScanned: " + formatNumber(scanned) +
       "\nToday: " + formatNumber(today) + "\nPending: " + formatNumber(pending) +
-      "\nAchievement: " + pct + "%\n\n" +
-      modules.map(jarvisFormatModule).join("\n\n");
+      "\nAchievement: " + pct + "%\n\n" + modules.map(jarvisFormatModule).join("\n\n");
   }
-  if (/\b(website|site|server|render|health|working|online|down|status)\b/.test(q)) {
+  if (intent === "health") {
+    const db = snapshot.database || {};
     return "R&R TEAM SYSTEM HEALTH\n\nRender process: ONLINE (uptime " +
-      Math.floor(snapshot.render.uptimeSeconds / 60) + " minutes)\nTelegram bot: " +
-      (snapshot.telegram.configured ? "Configured" : "Not fully configured") +
+      Math.floor((snapshot.render && snapshot.render.uptimeSeconds || 0) / 60) + " minutes)\nTelegram bot: " +
+      (snapshot.telegram && snapshot.telegram.configured ? "Configured" : "Not fully configured") +
+      "\nGoogle Sheets database: " + (db.connected ? "CONNECTED" : (db.configured ? "CONFIGURED, CONNECTION NOT CONFIRMED" : "NOT CONFIGURED")) +
       "\nDashboard modules: " + online + "/3 connected" +
       (failed.length ? "\nErrors: " + failed.map((m) => m.module + " — " + m.error).join("\n") : "\nNo dashboard errors were returned in this check.") +
       "\nOperator telemetry: " + operators.length + " tracked.";
   }
-  if (/\b(slow|loading|latency|delay|taking time)\b/.test(q)) {
-    return "DASHBOARD SPEED CHECK\n\nRender process is online (uptime " +
-      Math.floor(snapshot.render.uptimeSeconds / 60) + " minutes). Dashboard requests connected: " +
-      online + "/3." + (failed.length ? "\nFailed requests: " + failed.map((m) => m.module + " — " + m.error).join("\n") :
-      "\nAll dashboard requests returned data in this check.") +
-      "\nThis monitor does not yet record per-request response times, so it cannot confirm the exact source of slowness.";
+  if (intent === "speed") {
+    return "DASHBOARD RESPONSE CHECK\n\nRender process: ONLINE\nDashboard modules responding: " + online + "/3." +
+      (failed.length ? "\nFailed modules: " + failed.map((m) => m.module + " — " + m.error).join("\n") :
+        "\nAll three dashboard requests returned data.") +
+      "\nExact page-load timings are not yet recorded, so this check cannot identify which individual page element is slow.";
   }
-  if (/\b(telegram|bot|message|report).*(sent|send|delivered|success)|\b(sent|delivered).*(telegram|report)/.test(q)) {
+  if (intent === "telegram") {
     return "TELEGRAM STATUS\n\nBot configuration: " +
-      (snapshot.telegram.configured ? "Configured" : "Not fully configured") +
-      "\nWebhook secret configured: " + (snapshot.telegram.webhookConfigured ? "Yes" : "No") +
-      "\nThis live status check cannot verify historical report delivery. Check the report's send log or Telegram chat for confirmation.";
+      (snapshot.telegram && snapshot.telegram.configured ? "Configured" : "Not fully configured") +
+      "\nWebhook secret configured: " + (snapshot.telegram && snapshot.telegram.webhookConfigured ? "Yes" : "No") +
+      "\nThis live check confirms configuration only; it does not prove a previous report was delivered.";
   }
-  return "I'm JARVIS, your R&R Team system monitor. I can answer questions about website health, W2R/R2W/SRN performance, pending quantities, active operators, idle time, typing activity, dashboard loading checks and Telegram configuration.\n\nTry asking: “Which operators are idle?” or “Show R2W performance.”";
+  return "I couldn't confidently identify that request. Ask about operators, scanner performance, monitoring history or system health, and I'll check the available live data.";
 }
-
 async function answerJarvisQuestion(chatId, fromId, question) {
   await sendTelegramText(chatId, "🤖 JARVIS is checking live R&R Team systems...");
+  const previousContext = jarvisConversationContexts.get(String(chatId)) || {};
+  const classifiedQuestion = classifyJarvisIntent(question, previousContext);
+  jarvisConversationContexts.set(String(chatId), {
+    intent: classifiedQuestion.intent,
+    module: classifiedQuestion.module
+  });
+  if (jarvisConversationContexts.size > 500) {
+    const oldestKey = jarvisConversationContexts.keys().next().value;
+    if (oldestKey !== undefined) jarvisConversationContexts.delete(oldestKey);
+  }
   const labels = ["W2R", "R2W", "SRN"];
   const actions = ["dashboard", "r2w-dashboard", "srn-dashboard"];
   const settled = await Promise.allSettled(actions.map((action) => getAppsScriptModule(action)));
@@ -1092,13 +1187,18 @@ async function answerJarvisQuestion(chatId, fromId, question) {
       lastScanAt: monitorState.lastScanAt ? new Date(monitorState.lastScanAt).toISOString() : null,
       eventCounts: monitorState.eventCounts,
       idleAlertThresholdMinutes: monitorIdleMinutes
+    },
+    database: {
+      configured: Boolean(jarvisSheetsStatus.configured),
+      connected: Boolean(jarvisSheetsStatus.connected)
     }
   };
-  if (jarvisSheetsStatus.configured &&
-      /\b(history|yesterday|last|previous|earlier|past)\b/i.test(question)) {
+  if (jarvisSheetsStatus.configured && classifiedQuestion.intent === "history") {
     try {
-      const period = /\byesterday\b/i.test(question) ? "yesterday"
-        : (/\blast hour\b/i.test(question) ? "last_hour" : "7_days");
+      const normalizedQuestion = jarvisNormalizeQuestion(question);
+      const period = /\byesterday\b/.test(normalizedQuestion) ? "yesterday"
+        : (/\blast hour\b/.test(normalizedQuestion) ? "last_hour"
+        : (/\blast 24 hours|today\b/.test(normalizedQuestion) ? "last_24_hours" : "7_days"));
       const stored = await postJarvisSheets("read", { view: "history", period, limit: 40 });
       liveSnapshot.history = Array.isArray(stored.history) ? stored.history.map((row) => ({
         event: row.eventType || row.event || "monitor_event",
@@ -1116,7 +1216,7 @@ async function answerJarvisQuestion(chatId, fromId, question) {
       jarvisSheetsStatus.lastError = String(error.message || error).slice(0, 250);
     }
   }
-  const answer = answerJarvisFromSnapshot(question, liveSnapshot);
+  const answer = answerJarvisFromSnapshot(question, liveSnapshot, previousContext);
   await sendTelegramText(chatId, "🤖 JARVIS\n\n" + answer);
 }
 
