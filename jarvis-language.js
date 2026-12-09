@@ -122,7 +122,7 @@ export function localizeJarvisReply(value, language = "en") {
 
 export function jarvisSmallTalk(value, language = "en") {
   const q = normalizeJarvisLanguageText(value);
-  if (/\b(hi|hello|hey|namaste|namaskara|namaskara jarvis|good morning|good evening)\b/.test(q)) {
+  if (/\b(hi|hello|hey|namaste|namaskara|namaskara jarvis|good morning|good evening)\b/.test(q) || /ನಮಸ್ಕಾರ/.test(String(value || ""))) {
     return language === "kn"
       ? "ನಮಸ್ಕಾರ! ನಾನು JARVIS. R&R ತಂಡದ ಮಾನಿಟರಿಂಗ್, W2R, R2W, SRN ಮತ್ತು ಸಾಮಾನ್ಯ ಪ್ರಶ್ನೆಗಳಲ್ಲಿ ಸಹಾಯ ಮಾಡಲು ಸಿದ್ಧನಿದ್ದೇನೆ. ಏನು ತಿಳಿದುಕೊಳ್ಳಬೇಕು?"
       : "Hello! I'm JARVIS. I'm here to help with R&R Team monitoring, W2R, R2W, SRN, and general questions. What would you like to know?";
