@@ -367,8 +367,11 @@ const monitorState = {
   operators: new Map(),
   errors: new Map(),
   lastScanAt: 0,
+  lastEventAt: 0,
+  eventCounts: { login: 0, scan_success: 0, scan_error: 0, logout: 0, heartbeat: 0, lr_completed: 0 },
   idleAlertSent: false
 };
+const JARVIS_ACCESS_KEY = process.env.JARVIS_ACCESS_KEY || "";
 let lastRenderHealthAlertAt = 0;
 
 function formatNumber(value) {
@@ -412,6 +415,14 @@ async function recordMonitoringEvent(event) {
   const operator = cleanOperator(event.operator || event.user || event.name);
   const moduleName = String(event.module || "UNKNOWN").toUpperCase().slice(0, 8);
   const now = Date.now();
+  monitorState.lastEventAt = now;
+  const eventBucket = ["scan", "scan_success", "submission_success", "scan_submitted"].includes(type) ? "scan_success"
+    : (["scan_error", "submission_error", "error"].includes(type) ? "scan_error"
+    : (["login", "user_login", "session_start"].includes(type) ? "login"
+    : (["logout", "user_logout", "session_end"].includes(type) ? "logout"
+    : (["heartbeat", "activity"].includes(type) ? "heartbeat"
+    : (["lr_completed", "lr_complete", "completed_lr"].includes(type) ? "lr_completed" : null)))));
+  if (eventBucket) monitorState.eventCounts[eventBucket] = (monitorState.eventCounts[eventBucket] || 0) + 1;
 
   if (type === "login" || type === "user_login" || type === "session_start") {
     const current = monitorState.operators.get(operator) || { name: operator, loginAt: now, lastSeenAt: now, lastScanAt: 0, scansToday: 0, module: moduleName, errors: 0 };
@@ -838,6 +849,48 @@ async function handleTelegramCommand(message) {
 
 app.get("/healthz", (_req, res) => {
   res.json({ success: true, service: "R&R Team Telegram API", uptimeSeconds: Math.floor(process.uptime()) });
+});
+
+// JARVIS live monitoring API. Protect this read-only admin view with a separate Render secret.
+app.get("/api/jarvis/status", async (req, res) => {
+  const supplied = String(req.headers["x-jarvis-key"] || "");
+  if (!JARVIS_ACCESS_KEY || supplied.length !== JARVIS_ACCESS_KEY.length ||
+      !timingSafeEqual(Buffer.from(supplied), Buffer.from(JARVIS_ACCESS_KEY))) {
+    return res.status(401).json({ success: false, error: "JARVIS access denied. Configure JARVIS_ACCESS_KEY in Render." });
+  }
+
+  const labels = ["W2R", "R2W", "SRN"];
+  const actions = ["dashboard", "r2w-dashboard", "srn-dashboard"];
+  const checks = await Promise.all(actions.map(async (action, index) => {
+    const started = Date.now();
+    try {
+      const data = await getAppsScriptModule(action);
+      return { name: labels[index], status: "ONLINE", latencyMs: Date.now() - started,
+        required: safeCount(data.totalRequired), scanned: safeCount(data.totalScanned),
+        pending: safeCount(data.totalPending), today: safeCount(data.totalTodayScanned) };
+    } catch (error) {
+      return { name: labels[index], status: "ERROR", latencyMs: Date.now() - started,
+        error: String(error.message || error).slice(0, 180) };
+    }
+  }));
+  const now = Date.now();
+  res.setHeader("Cache-Control", "no-store");
+  return res.json({
+    success: true,
+    checkedAt: new Date(now).toISOString(),
+    server: { status: "ONLINE", uptimeSeconds: Math.floor(process.uptime()), node: process.version },
+    telegram: { configured: Boolean(BOT_TOKEN && CHAT_ID), webhookConfigured: Boolean(TELEGRAM_WEBHOOK_SECRET) },
+    appsScript: checks,
+    telemetry: {
+      lastScanAt: monitorState.lastScanAt ? new Date(monitorState.lastScanAt).toISOString() : null,
+      lastEventAt: monitorState.lastEventAt ? new Date(monitorState.lastEventAt).toISOString() : null,
+      eventCounts: monitorState.eventCounts,
+      idleThresholdMinutes: monitorIdleMinutes,
+      errorThreshold: monitorErrorThreshold,
+      errorWindowMinutes: monitorErrorWindowMinutes
+    },
+    operators: getOperatorActivity()
+  });
 });
 
 // Apps Script/scanner telemetry authenticated with the existing REPORT_SECRET.
