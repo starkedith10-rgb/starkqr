@@ -740,7 +740,7 @@ async function sendJarvisReply(chatId, message, language, voiceReply) {
     try { await sendJarvisVoice(chatId, reply, language); }
     catch (error) {
       console.error("JARVIS voice reply failed:", String(error.message || error).slice(0, 300));
-      await sendTelegramText(chatId, language === "kn" ? "ಧ್ವನಿ ಉತ್ತರ ಈಗ ಲಭ್ಯವಿಲ್ಲ. ಮೇಲಿನ ಪಠ್ಯ ಉತ್ತರವನ್ನು ನೋಡಿ." : "Voice reply is temporarily unavailable. Please use the text reply above.");
+      await sendTelegramText(chatId, (language === "kn" ? "ಧ್ವನಿ ಉತ್ತರ ವಿಫಲವಾಗಿದೆ: " : "Voice reply failed: ") + String(error.message || error).slice(0, 500));
     }
   }
 }
