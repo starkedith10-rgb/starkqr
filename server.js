@@ -559,6 +559,16 @@ async function initializeMonitoringDatabase() {
 }
 
 async function saveJarvisSetting(key, value) {
+  if (jarvisSheetsStatus.configured) {
+    try {
+      await postJarvisSheets("setting", { settingKey: key, settingValue: String(value) });
+    } catch (error) {
+      jarvisSheetsStatus.connected = false;
+      jarvisSheetsStatus.lastError = String(error.message || error).slice(0, 250);
+      console.error("JARVIS Google Sheets setting save failed:", jarvisSheetsStatus.lastError);
+    }
+    return;
+  }
   if (!monitorPool || !monitorDatabaseStatus.connected) return;
   try {
     await monitorPool.query(
