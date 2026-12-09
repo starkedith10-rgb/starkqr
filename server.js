@@ -916,7 +916,7 @@ function answerJarvisFromSnapshot(question, snapshot) {
   const idle = operators.filter((o) => String(o.activityState || o.status || "").toUpperCase() === "IDLE");
   const typing = operators.filter((o) => String(o.activityState || o.status || "").toUpperCase() === "TYPING");
   const hidden = operators.filter((o) => String(o.activityState || o.status || "").toUpperCase() === "PAGE_HIDDEN");
-  if (/\\b(history|yesterday|last|previous|earlier|past)\\b/.test(q)) {
+  if (/\b(history|yesterday|last|previous|earlier|past)\b/.test(q)) {
     if (!snapshot.historyConnected) {
       return "MONITORING HISTORY IS NOT AVAILABLE. Connect DATABASE_URL to enable persistent history.";
     }
