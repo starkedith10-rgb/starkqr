@@ -484,6 +484,23 @@ async function recordMonitoringEvent(event) {
     return { accepted: true, type: "logout" };
   }
 
+  if (type === "presence") {
+    const current = monitorState.operators.get(operator) || { name: operator, loginAt: now, lastSeenAt: now, lastScanAt: 0, scansToday: 0, module: moduleName, errors: 0 };
+    const state = ["TYPING", "FOCUSED", "IDLE", "PAGE_HIDDEN"].includes(String(event.state || "").toUpperCase())
+      ? String(event.state).toUpperCase() : "FOCUSED";
+    current.lastSeenAt = now;
+    current.presenceAt = now;
+    current.activityState = state;
+    current.module = moduleName;
+    current.page = String(event.page || "Scanner").slice(0, 40);
+    if (state === "TYPING") current.typingSince = current.typingSince || now;
+    else current.typingSince = 0;
+    if (state === "IDLE" || state === "PAGE_HIDDEN") current.idleSince = current.idleSince || now;
+    else current.idleSince = 0;
+    monitorState.operators.set(operator, current);
+    return { accepted: true, type: "presence", state };
+  }
+
   if (type === "heartbeat" || type === "activity") {
     const current = monitorState.operators.get(operator) || { name: operator, loginAt: now, lastSeenAt: now, lastScanAt: 0, scansToday: 0, module: moduleName, errors: 0 };
     current.lastSeenAt = now;
@@ -498,18 +515,27 @@ async function recordMonitoringEvent(event) {
 function getOperatorActivity() {
   const now = Date.now();
   return Array.from(monitorState.operators.values()).map((item) => {
-    const last = item.lastScanAt || item.lastSeenAt || item.loginAt;
+    const last = item.lastSeenAt || item.lastScanAt || item.loginAt;
+    const ageMs = last ? Math.max(0, now - last) : null;
+    const presenceFresh = item.presenceAt && now - item.presenceAt <= 45000;
+    let status = "IDLE";
+    if (item.loggedOutAt) status = "LOGGED OUT";
+    else if (presenceFresh && item.activityState === "TYPING") status = "TYPING";
+    else if (presenceFresh && item.activityState === "FOCUSED") status = "PAGE ACTIVE";
+    else if (item.lastScanAt && now - item.lastScanAt <= monitorIdleMinutes * 60000) status = "SCANNING";
+    else if (ageMs !== null && ageMs <= 45000) status = "PAGE OPEN";
     return {
       name: item.name,
       module: item.module,
+      page: item.page || "Unknown",
       scansToday: item.scansToday,
       errors: item.errors,
-      status: item.loggedOutAt
-        ? "LOGGED OUT"
-        : (item.lastScanAt && now - item.lastScanAt <= monitorIdleMinutes * 60000
-          ? "SCANNING"
-          : (item.lastScanAt ? "STOPPED SCANNING" : "LOGGED IN / NOT SCANNING")),
-      minutesSinceActivity: last ? Math.floor((now - last) / 60000) : null
+      status,
+      activityState: item.activityState || "UNKNOWN",
+      lastActivityAt: last ? new Date(last).toISOString() : null,
+      idleSeconds: ageMs === null ? null : Math.floor(ageMs / 1000),
+      typingSeconds: item.typingSince ? Math.floor((now - item.typingSince) / 1000) : 0,
+      minutesSinceActivity: ageMs === null ? null : Math.floor(ageMs / 60000)
     };
   }).sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -891,6 +917,34 @@ app.get("/api/jarvis/status", async (req, res) => {
     },
     operators: getOperatorActivity()
   });
+});
+
+// Low-sensitivity scanner presence telemetry. Never accepts or stores serial-number values.
+const presenceRate = new Map();
+app.post("/api/monitor/presence", async (req, res) => {
+  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
+  const now = Date.now();
+  const recent = (presenceRate.get(ip) || []).filter((time) => now - time < 60000);
+  if (recent.length >= 30) return res.status(429).json({ success: false, error: "Presence rate limit exceeded" });
+  recent.push(now);
+  presenceRate.set(ip, recent);
+  const body = req.body || {};
+  const operator = cleanOperator(body.operator);
+  const moduleName = String(body.module || "UNKNOWN").toUpperCase().slice(0, 8);
+  const state = String(body.state || "").toUpperCase();
+  if (!operator || operator === "Unknown" || !["TYPING", "FOCUSED", "IDLE", "PAGE_HIDDEN"].includes(state)) {
+    return res.status(400).json({ success: false, error: "Invalid presence payload" });
+  }
+  try {
+    const result = await recordMonitoringEvent({
+      type: "presence", operator, module: moduleName, state,
+      page: String(body.page || "Scanner").slice(0, 40)
+    });
+    return res.json({ success: true, ...result });
+  } catch (error) {
+    console.error("Presence telemetry error:", error.message);
+    return res.status(500).json({ success: false, error: "Unable to record scanner presence" });
+  }
 });
 
 // Apps Script/scanner telemetry authenticated with the existing REPORT_SECRET.
