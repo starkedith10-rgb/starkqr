@@ -610,6 +610,7 @@ async function persistMonitoringEvent(event, result) {
     else if (["login", "user_login", "session_start"].includes(type)) eventType = "login";
     else if (["logout", "user_logout", "session_end"].includes(type)) eventType = "logout";
     else if (["lr_completed", "lr_complete", "completed_lr"].includes(type)) eventType = "lr_completed";
+    else if (type === "serial_entry") eventType = String(event.entryMode || "").toLowerCase() === "scanner" ? "serial_scanner" : "serial_manual";
     else if (presence && persistedPresenceSignatures.get(operator.toLowerCase()) !== signature) {
       eventType = "presence_" + String(event.state || "focused").toLowerCase();
       persistedPresenceSignatures.set(operator.toLowerCase(), signature);
@@ -623,7 +624,7 @@ async function persistMonitoringEvent(event, result) {
       errorCount: Number(current.errors || 0),
       idleSeconds: current.idleSince ? Math.floor((Date.now() - current.idleSince) / 1000) : 0,
       eventType: eventType || type || "monitor_event",
-      details: ""
+      details: type === "serial_entry" ? ("durationMs=" + Math.max(0, Math.min(60000, Number(event.durationMs) || 0)) + ";charCount=" + Math.max(0, Math.min(100, Number(event.charCount) || 0))) : ""
     };
     try {
       if (presence) await postJarvisSheets("presence", fields);
@@ -910,6 +911,17 @@ async function recordMonitoringEventInMemory(event) {
     else current.idleSince = 0;
     monitorState.operators.set(operator, current);
     return { accepted: true, type: "presence", state };
+  }
+
+  if (type === "serial_entry") {
+    const current = monitorState.operators.get(operator) || { name: operator, loginAt: now, lastSeenAt: now, lastScanAt: 0, scansToday: 0, module: moduleName, errors: 0 };
+    current.lastSeenAt = now;
+    current.module = moduleName;
+    current.activityState = String(event.entryMode || "").toLowerCase() === "scanner" ? "SCANNING" : "TYPING";
+    current.presenceAt = now;
+    current.page = String(event.page || "Scanner").slice(0, 40);
+    monitorState.operators.set(operator, current);
+    return { accepted: true, type: "serial_entry", entryMode: String(event.entryMode || "manual").toLowerCase() };
   }
 
   if (type === "heartbeat" || type === "activity") {
@@ -1919,6 +1931,35 @@ app.post("/api/monitor/logout", async (req, res) => {
   } catch (error) {
     console.error("Logout telemetry error:", error.message);
     return res.status(500).json({ success: false, error: "Unable to record operator logout" });
+  }
+});
+
+app.post("/api/monitor/entry", async (req, res) => {
+  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
+  const now = Date.now();
+  const recent = (presenceRate.get(ip) || []).filter((time) => now - time < 60000);
+  if (recent.length >= 30) return res.status(429).json({ success: false, error: "Entry telemetry rate limit exceeded" });
+  recent.push(now);
+  presenceRate.set(ip, recent);
+  const body = req.body || {};
+  const operator = cleanOperator(body.operator);
+  const moduleName = String(body.module || "UNKNOWN").toUpperCase().slice(0, 8);
+  const entryMode = String(body.entryMode || "").toLowerCase();
+  if (!operator || operator === "Unknown" || !["manual", "scanner"].includes(entryMode)) {
+    return res.status(400).json({ success: false, error: "Invalid serial-entry telemetry" });
+  }
+  try {
+    const result = await recordMonitoringEvent({
+      type: "serial_entry", operator, module: moduleName,
+      entryMode,
+      durationMs: Math.max(0, Math.min(60000, Number(body.durationMs) || 0)),
+      charCount: Math.max(0, Math.min(100, Number(body.charCount) || 0)),
+      page: String(body.page || "Scanner").slice(0, 40)
+    });
+    return res.json({ success: true, ...result });
+  } catch (error) {
+    console.error("Serial-entry telemetry error:", error.message);
+    return res.status(500).json({ success: false, error: "Unable to record serial-entry telemetry" });
   }
 });
 
