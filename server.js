@@ -1214,9 +1214,14 @@ function answerJarvisFromSnapshot(question, snapshot, previousContext = {}) {
       return "GOOGLE SHEETS OPERATOR STATUS UNAVAILABLE\n\nJARVIS could not read the Operator_State tab.\nReason: " +
         snapshot.operatorPresenceReadError;
     }
-    return "IDLE / INACTIVE OPERATORS\n\n" + fmtPeople(idle) +
+    const idleText = idle.length
+      ? fmtPeople(idle)
+      : (operators.length ? "No idle operators found in Google Sheets." : "No operator records found in Operator_State.");
+    return "IDLE / INACTIVE OPERATORS\n\n" + idleText +
       (hidden.length ? "\n\nPAGE HIDDEN / SWITCHED AWAY\n" + fmtPeople(hidden) : "") +
-      "\n\nSource: Google Sheets • Operator_State\nFreshness rule: no presence update for more than 45 seconds is reported as IDLE.";
+      "\n\nTracked operators: " + operators.length +
+      "\nSource: Google Sheets • Operator_State" +
+      "\nFreshness rule: no presence update for more than 45 seconds is reported as IDLE.";
   }
   if (intent === "last_scan") {
     const lastScan = snapshot.telemetry && snapshot.telemetry.lastScanAt;
@@ -1798,11 +1803,3 @@ app.listen(PORT, "0.0.0.0", () => {
     initializeMonitoringDatabase().catch((error) => {
       monitorDatabaseStatus.connected = false;
       monitorDatabaseStatus.lastError = String(error.message || error).slice(0, 250);
-      console.error("JARVIS PostgreSQL initialization failed:", monitorDatabaseStatus.lastError);
-    });
-  } else {
-    console.warn("JARVIS durable storage is not configured. Set JARVIS_SHEETS_URL and JARVIS_SECRET.");
-  }
-  configureTelegramWebhook();
-  setInterval(() => runMonitoringChecks().catch((error) => console.error("Monitoring check failed:", error.message)), 60 * 1000);
-});
