@@ -945,45 +945,24 @@ async function getJarvisOperatorActivityFromSheets() {
   const rows = Array.isArray(stored.operators) ? stored.operators : [];
   const now = Date.now();
 
-  // Close stale sessions after 60 seconds without a heartbeat.
-  for (const row of rows) {
-    const operator = String(row.operator || "").trim();
-    if (!operator) continue;
-    const lastSeen = dateToMillis(row.lastSeen || row.updatedAt);
-    const stale = !lastSeen || now - lastSeen > 60000;
-    const state = String(row.state || "").toUpperCase();
-    if (stale && state !== "LOGGED_OUT") {
-      const fields = {
-        operator,
-        module: String(row.module || "UNKNOWN").toUpperCase(),
-        page: String(row.page || "Unknown"),
-        state: "LOGGED_OUT",
-        dailyScanCount: Number(row.dailyScanCount) || 0,
-        errorCount: Number(row.errorCount) || 0,
-        idleSeconds: 0
-      };
-      await postJarvisSheets("presence", fields);
-      await postJarvisSheets("event", { ...fields, eventType: "logout", details: "Heartbeat timeout: no browser activity received for 60 seconds." });
-      row.state = "LOGGED_OUT";
-      row.lastSeen = new Date().toISOString();
-    }
-  }
-
+  // A session is LOGGED OUT only when an explicit logout was recorded.
+  // Missing heartbeats or old last-seen timestamps do not force logout.
   return rows
     .filter((row) => String(row.operator || "").trim())
     .map((row) => {
       const timestamp = dateToMillis(row.lastSeen || row.updatedAt);
       const ageSeconds = timestamp ? Math.max(0, Math.floor((now - timestamp) / 1000)) : null;
-      const fresh = ageSeconds !== null && ageSeconds <= 45;
       const rawState = String(row.state || "UNKNOWN").toUpperCase();
       let status = "UNKNOWN";
 
-      if (rawState === "LOGGED_OUT" || !fresh) status = "LOGGED OUT";
+      if (rawState === "LOGGED_OUT") status = "LOGGED OUT";
       else if (rawState === "IDLE") status = "IDLE";
       else if (rawState === "PAGE_HIDDEN") status = "PAGE HIDDEN";
       else if (rawState === "TYPING") status = "TYPING";
       else if (rawState === "SCANNING") status = "SCANNING";
       else if (rawState === "FOCUSED") status = "PAGE ACTIVE";
+      else if (rawState === "ACTIVE") status = "PAGE ACTIVE";
+      else if (rawState !== "UNKNOWN") status = rawState;
 
       return {
         name: String(row.operator).trim(),
@@ -1006,18 +985,15 @@ function getOperatorActivity() {
   return Array.from(monitorState.operators.values()).map((item) => {
     const last = item.lastSeenAt || item.lastScanAt || item.loginAt;
     const ageMs = last ? Math.max(0, now - last) : null;
-    const presenceFresh = item.presenceAt && now - item.presenceAt <= 45000;
     let status = "IDLE";
-    if (item.loggedOutAt || (ageMs !== null && ageMs > 60000)) status = "LOGGED OUT";
-    else if (item.lastScanAt && now - item.lastScanAt <= 10000) status = "SCANNING";
-    else if (presenceFresh && item.activityState === "TYPING") status = "TYPING";
-    else if (presenceFresh && item.activityState === "SCANNING") status = "SCANNING";
-    else if (presenceFresh && item.activityState === "TYPING") status = "TYPING";
-    else if (presenceFresh && item.activityState === "FOCUSED") status = "PAGE ACTIVE";
-    else if (presenceFresh && item.activityState === "IDLE") status = "IDLE";
-    else if (presenceFresh && item.activityState === "PAGE_HIDDEN") status = "PAGE HIDDEN";
-    else if (item.lastScanAt && now - item.lastScanAt <= monitorIdleMinutes * 60000) status = "SCANNING";
-    else if (ageMs !== null && ageMs <= 45000) status = "PAGE OPEN";
+    if (item.loggedOutAt) status = "LOGGED OUT";
+    else if (item.activityState === "TYPING") status = "TYPING";
+    else if (item.activityState === "SCANNING") status = "SCANNING";
+    else if (item.activityState === "FOCUSED") status = "PAGE ACTIVE";
+    else if (item.activityState === "IDLE") status = "IDLE";
+    else if (item.activityState === "PAGE_HIDDEN") status = "PAGE HIDDEN";
+    else if (item.lastScanAt) status = "SCANNING";
+    else if (item.loginAt) status = "PAGE OPEN";
     return {
       name: item.name,
       module: item.module,
@@ -1871,22 +1847,6 @@ process.on("uncaughtException", (error) => {
   Promise.resolve(shutdown).finally(() => process.exit(1));
   setTimeout(() => process.exit(1), 5000).unref();
 });
-
-let jarvisSessionSweepRunning = false;
-const jarvisSessionSweepTimer = setInterval(async () => {
-  if (!jarvisSheetsStatus.configured || jarvisSessionSweepRunning) return;
-  jarvisSessionSweepRunning = true;
-  try {
-    await getJarvisOperatorActivityFromSheets();
-  } catch (error) {
-    jarvisSheetsStatus.connected = false;
-    jarvisSheetsStatus.lastError = String(error.message || error).slice(0, 250);
-    console.error("JARVIS stale-session sweep failed:", jarvisSheetsStatus.lastError);
-  } finally {
-    jarvisSessionSweepRunning = false;
-  }
-}, 30000);
-if (typeof jarvisSessionSweepTimer.unref === "function") jarvisSessionSweepTimer.unref();
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`R&R Team Telegram API listening on port ${PORT}`);
