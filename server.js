@@ -498,7 +498,6 @@ async function initializeMonitoringDatabase() {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `);
-
   const settings = await monitorPool.query(
     "SELECT setting_key, setting_value FROM jarvis_settings"
   );
@@ -997,8 +996,7 @@ async function getJarvisOperatorActivityFromSheets() {
         scansToday: Number(row.dailyScanCount) || 0,
         errors: Number(row.errorCount) || 0,
         lastActivityAt: row.lastSeen || row.updatedAt || null,
-        minutesSinceActivity: ageSeconds === null ? null : Math.floor(ageSeconds / 60)
-      };
+        minutesSinceActivity: ageSeconds === null ? null : Math.floor(ageSeconds / 60)      };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -1498,7 +1496,6 @@ async function handleTelegramCommand(message) {
     ].join("\n"));
     return;
   }
-
   if (command === "/today") {
     await sendTelegramText(chatId, "⏳ Fetching the live W2R + R2W + SRN report...");
     const labels = ["W2R", "R2W", "SRN"];
@@ -1903,3 +1900,7 @@ app.listen(PORT, "0.0.0.0", () => {
     initializeMonitoringDatabase().catch((error) => {
       monitorDatabaseStatus.connected = false;
       monitorDatabaseStatus.lastError = String(error.message || error).slice(0, 250);
+      console.error("Monitoring database initialization failed:", monitorDatabaseStatus.lastError);
+    });
+  }
+});
