@@ -891,6 +891,8 @@ async function recordMonitoringEventInMemory(event) {
     const current = monitorState.operators.get(operator) || { name: operator, loginAt: now, lastSeenAt: now, lastScanAt: 0, scansToday: 0, module: moduleName, errors: 0 };
     const state = ["TYPING", "FOCUSED", "SCANNING", "IDLE", "PAGE_HIDDEN"].includes(String(event.state || "").toUpperCase())
       ? String(event.state).toUpperCase() : "FOCUSED";
+    if (current.loggedOutAt) current.loginAt = now;
+    current.loggedOutAt = 0;
     current.lastSeenAt = now;
     current.presenceAt = now;
     current.activityState = state;
