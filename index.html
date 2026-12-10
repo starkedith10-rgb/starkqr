@@ -1109,6 +1109,76 @@ let dashboardRefreshTimer = null;
 let dashboardLoading = false;
 let refreshInterval = null;
 
+// JARVIS dashboard session tracking. Session storage is tab-scoped.
+const JARVIS_DASHBOARD_PRESENCE_URL = "https://starkqr-oq7x.onrender.com/api/monitor/presence";
+const JARVIS_DASHBOARD_LOGOUT_URL = "https://starkqr-oq7x.onrender.com/api/monitor/logout";
+let jarvisDashboardOperator = "";
+let jarvisDashboardLastActivity = Date.now();
+let jarvisDashboardLastState = "";
+let jarvisDashboardLogoutSent = false;
+let jarvisDashboardHeartbeat = null;
+
+function jarvisDashboardPresence(state, force = false) {
+    if (!jarvisDashboardOperator || jarvisDashboardLogoutSent) return;
+    if (document.visibilityState === "hidden" && state !== "PAGE_HIDDEN") return;
+    if (!force && state === jarvisDashboardLastState) return;
+    jarvisDashboardLastState = state;
+    fetch(JARVIS_DASHBOARD_PRESENCE_URL, {
+        method: "POST",
+        mode: "cors",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            operator: jarvisDashboardOperator,
+            module: "DASHBOARD",
+            page: "Main Dashboard",
+            state: state
+        }),
+        keepalive: true
+    }).catch(() => {});
+}
+
+function jarvisDashboardLogout() {
+    if (!jarvisDashboardOperator || jarvisDashboardLogoutSent) return;
+    jarvisDashboardLogoutSent = true;
+    fetch(JARVIS_DASHBOARD_LOGOUT_URL, {
+        method: "POST",
+        mode: "cors",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            operator: jarvisDashboardOperator,
+            module: "DASHBOARD",
+            page: "Main Dashboard"
+        }),
+        keepalive: true
+    }).catch(() => {});
+}
+
+function startJarvisDashboardMonitor(operator) {
+    jarvisDashboardOperator = String(operator || "").trim();
+    if (!jarvisDashboardOperator) return;
+    jarvisDashboardPresence("FOCUSED", true);
+    ["pointerdown", "keydown", "touchstart", "mousemove"].forEach(type => {
+        document.addEventListener(type, () => {
+            jarvisDashboardLastActivity = Date.now();
+            if (document.visibilityState === "visible") jarvisDashboardPresence("FOCUSED");
+        }, { passive: true });
+    });
+    document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") {
+            jarvisDashboardPresence("PAGE_HIDDEN", true);
+        } else {
+            jarvisDashboardLastActivity = Date.now();
+            jarvisDashboardPresence("FOCUSED", true);
+        }
+    });
+    window.addEventListener("pagehide", jarvisDashboardLogout);
+    jarvisDashboardHeartbeat = setInterval(() => {
+        if (document.visibilityState !== "visible") return;
+        const state = Date.now() - jarvisDashboardLastActivity >= 60000 ? "IDLE" : "FOCUSED";
+        jarvisDashboardPresence(state, true);
+    }, 15000);
+}
+
 
 /* =========================================================
    LOGIN + LOADING
@@ -1122,6 +1192,8 @@ let refreshInterval = null;
         window.location.replace("login.html");
         return;
     }
+
+    startJarvisDashboardMonitor(user);
 
     let percent = 0;
     const loadingQR = document.getElementById("loadingQR");
@@ -1370,6 +1442,8 @@ function openScanner(moduleName="w2r"){
 ========================================================= */
 
 function logout(){
+
+    jarvisDashboardLogout();
 
     if(dashboardRefreshTimer){
         clearInterval(dashboardRefreshTimer);
