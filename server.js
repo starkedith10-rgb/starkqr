@@ -1782,15 +1782,25 @@ app.get("/api/jarvis-dashboard/data", requireDashboard, async (req, res) => {
         return { module: labels[index], status: "ERROR", error: String(item.reason && item.reason.message || item.reason).slice(0, 180), required: 0, scanned: 0, today: 0, pending: 0, achievement: 0, nameWise: {} };
       }
       const value = item.value || {};
-      const required = safeCount(value.totalRequired);
-      const scanned = safeCount(value.totalScanned);
+      // Apps Script modules do not all use the same dashboard field names.
+      // W2R returns required/scanned/today/pending; R2W/SRN may return total* fields.
+      const pickCount = (...values) => {
+        for (const candidate of values) {
+          if (candidate !== undefined && candidate !== null && candidate !== "") return safeCount(candidate);
+        }
+        return 0;
+      };
+      const required = pickCount(value.totalRequired, value.required, value.quantityRequired);
+      const scanned = pickCount(value.totalScanned, value.scanned, value.totalScannedQuantity);
+      const today = pickCount(value.totalTodayScanned, value.today, value.todayScanned);
+      const pending = pickCount(value.totalPending, value.pending, value.pendingQuantity);
       return {
         module: labels[index],
         status: "ONLINE",
         required,
         scanned,
-        today: safeCount(value.totalTodayScanned),
-        pending: safeCount(value.totalPending),
+        today,
+        pending: pending || Math.max(0, required - scanned),
         achievement: required ? Math.round(scanned / required * 1000) / 10 : 0,
         nameWise: value.nameWise && typeof value.nameWise === "object" ? value.nameWise : {}
       };
