@@ -1,6 +1,7 @@
 import express from "express";
 import sharp from "sharp";
-import { timingSafeEqual } from "node:crypto";
+import { timingSafeEqual, createHmac } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { detectJarvisLanguage, normalizeJarvisLanguageText, localizeJarvisReply, jarvisSmallTalk } from "./jarvis-language.js";
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -11,6 +12,9 @@ const OPENAI_API_KEY = process.env.OPENAI_API_KEY || "";
 const JARVIS_MODEL = process.env.JARVIS_MODEL || "gpt-6.2-sol";
 const JARVIS_SPEECH_URL = String(process.env.JARVIS_SPEECH_URL || "").trim().replace(/\/+$/, "");
 const JARVIS_SPEECH_SECRET = String(process.env.JARVIS_SPEECH_SECRET || "").trim();
+const JARVIS_DASHBOARD_PASSWORD = String(process.env.JARVIS_DASHBOARD_PASSWORD || "");
+const JARVIS_DASHBOARD_SECRET = String(process.env.JARVIS_DASHBOARD_SECRET || REPORT_SECRET || "");
+const JARVIS_DASHBOARD_SESSION_SECONDS = 8 * 60 * 60;
 
 // Set ALLOWED_ORIGIN in Render to the exact URL of your Render Static Site.
 // Apps Script server-to-server requests do not send an Origin header.
@@ -1667,6 +1671,211 @@ async function handleTelegramCommand(message) {
 
   await sendTelegramText(chatId, "Unknown command. Send /help to see available commands.");
 }
+
+
+/************************************************************
+ * PRIVATE JARVIS OPERATOR DASHBOARD
+ ************************************************************/
+const JARVIS_DASHBOARD_COOKIE = "jarvis_dash_session";
+
+function dashboardSignature(expiresAt) {
+  return createHmac("sha256", JARVIS_DASHBOARD_SECRET)
+    .update("jarvis-dashboard:" + String(expiresAt))
+    .digest("hex");
+}
+
+function safeEqualText(a, b) {
+  const left = Buffer.from(String(a || ""));
+  const right = Buffer.from(String(b || ""));
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+function readDashboardCookie(req) {
+  const raw = String(req.headers.cookie || "");
+  const pair = raw.split(";").map((x) => x.trim())
+    .find((x) => x.startsWith(JARVIS_DASHBOARD_COOKIE + "="));
+  return pair ? decodeURIComponent(pair.slice(JARVIS_DASHBOARD_COOKIE.length + 1)) : "";
+}
+
+function dashboardSessionValid(req) {
+  if (!JARVIS_DASHBOARD_PASSWORD || !JARVIS_DASHBOARD_SECRET) return false;
+  const token = readDashboardCookie(req);
+  const parts = token.split(".");
+  if (parts.length !== 2) return false;
+  const expiresAt = Number(parts[0]);
+  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) return false;
+  return safeEqualText(parts[1], dashboardSignature(expiresAt));
+}
+
+function requireDashboard(req, res, next) {
+  if (!dashboardSessionValid(req)) {
+    return res.status(401).json({ success: false, error: "Dashboard session expired. Please sign in again." });
+  }
+  next();
+}
+
+app.get("/jarvis-dashboard", async (_req, res) => {
+  try {
+    const page = await readFile(new URL("./jarvis-dashboard.html", import.meta.url), "utf8");
+    res.type("html").send(page);
+  } catch (error) {
+    console.error("JARVIS dashboard file could not be loaded:", error.message);
+    res.status(500).send("JARVIS dashboard file is unavailable.");
+  }
+});
+
+app.post("/api/jarvis-dashboard/login", (req, res) => {
+  if (!JARVIS_DASHBOARD_PASSWORD || !JARVIS_DASHBOARD_SECRET) {
+    return res.status(503).json({
+      success: false,
+      error: "Dashboard security is not configured. Set JARVIS_DASHBOARD_PASSWORD and JARVIS_DASHBOARD_SECRET in Render."
+    });
+  }
+  const supplied = String(req.body && req.body.password || "");
+  if (!safeEqualText(supplied, JARVIS_DASHBOARD_PASSWORD)) {
+    return res.status(401).json({ success: false, error: "Incorrect dashboard password." });
+  }
+  const expiresAt = Date.now() + JARVIS_DASHBOARD_SESSION_SECONDS * 1000;
+  const token = String(expiresAt) + "." + dashboardSignature(expiresAt);
+  res.setHeader("Set-Cookie",
+    JARVIS_DASHBOARD_COOKIE + "=" + encodeURIComponent(token) +
+    "; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=" + JARVIS_DASHBOARD_SESSION_SECONDS);
+  return res.json({ success: true, expiresAt: new Date(expiresAt).toISOString() });
+});
+
+app.get("/api/jarvis-dashboard/session", requireDashboard, (_req, res) => {
+  res.json({ success: true, authenticated: true });
+});
+
+app.post("/api/jarvis-dashboard/logout", (_req, res) => {
+  res.setHeader("Set-Cookie",
+    JARVIS_DASHBOARD_COOKIE + "=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0");
+  res.json({ success: true });
+});
+
+app.get("/api/jarvis-dashboard/data", requireDashboard, async (req, res) => {
+  try {
+    if (!jarvisSheetsStatus.configured) {
+      return res.status(503).json({ success: false, error: "Google Sheets database is not configured." });
+    }
+    const period = String(req.query.period || "all_time").toLowerCase() === "today" ? "today" : "all_time";
+    const actions = ["dashboard", "r2w-dashboard", "srn-dashboard"];
+    const labels = ["W2R", "R2W", "SRN"];
+    const moduleResults = await Promise.allSettled(actions.map((action) => getAppsScriptModule(action)));
+    const modules = moduleResults.map((item, index) => {
+      if (item.status !== "fulfilled") {
+        return { module: labels[index], status: "ERROR", error: String(item.reason && item.reason.message || item.reason).slice(0, 180), required: 0, scanned: 0, today: 0, pending: 0, achievement: 0, nameWise: {} };
+      }
+      const value = item.value || {};
+      const required = safeCount(value.totalRequired);
+      const scanned = safeCount(value.totalScanned);
+      return {
+        module: labels[index],
+        status: "ONLINE",
+        required,
+        scanned,
+        today: safeCount(value.totalTodayScanned),
+        pending: safeCount(value.totalPending),
+        achievement: required ? Math.round(scanned / required * 1000) / 10 : 0,
+        nameWise: value.nameWise && typeof value.nameWise === "object" ? value.nameWise : {}
+      };
+    });
+
+    const [stateResult, historyResult] = await Promise.all([
+      postJarvisSheets("read", { view: "state" }),
+      postJarvisSheets("read", { view: "history", period, limit: 500 })
+    ]);
+    const rawOperators = Array.isArray(stateResult.operators) ? stateResult.operators : [];
+    const operators = rawOperators.map((row) => {
+      const updated = row.lastSeen || row.updatedAt || null;
+      const raw = String(row.state || "UNKNOWN").toUpperCase();
+      let status = raw === "LOGGED_OUT" ? "LOGGED OUT"
+        : raw === "IDLE" ? "IDLE"
+        : raw === "TYPING" ? "TYPING"
+        : raw === "SCANNING" ? "SCANNING"
+        : raw === "PAGE_HIDDEN" ? "PAGE HIDDEN"
+        : raw === "FOCUSED" || raw === "ACTIVE" ? "PAGE ACTIVE" : raw;
+      return {
+        name: String(row.operator || "").trim(),
+        module: String(row.module || "UNKNOWN").toUpperCase(),
+        page: row.page || "Unknown",
+        status,
+        idleSeconds: status === "IDLE" ? Number(row.idleSeconds) || 0 : 0,
+        scansToday: Number(row.dailyScanCount) || 0,
+        errors: Number(row.errorCount) || 0,
+        lastActivityAt: updated
+      };
+    }).filter((row) => row.name);
+
+    const rankMap = new Map();
+    for (const mod of modules) {
+      for (const [name, qty] of Object.entries(mod.nameWise || {})) {
+        const key = String(name).trim().toLowerCase();
+        if (!key) continue;
+        const item = rankMap.get(key) || { name: String(name).trim(), total: 0, modules: {} };
+        const count = safeCount(qty);
+        item.total += count;
+        item.modules[mod.module] = count;
+        rankMap.set(key, item);
+      }
+    }
+    const rankings = Array.from(rankMap.values()).sort((a, b) => b.total - a.total);
+
+    const history = Array.isArray(historyResult.history) ? historyResult.history : [];
+    const statsMap = new Map();
+    const idleByHourMap = new Map();
+    for (const event of history) {
+      const name = String(event.operator || "").trim();
+      if (!name) continue;
+      const key = name.toLowerCase();
+      const stat = statsMap.get(key) || { name, manualTyping: 0, scannerLike: 0, idleEvents: 0, errors: 0, lifetimeScans: 0 };
+      const type = String(event.eventType || "").toLowerCase();
+      if (type === "presence_typing" || type === "typing") stat.manualTyping += 1;
+      if (type === "serial_scanner" || type === "scanner_like") stat.scannerLike += 1;
+      if (type === "presence_idle" || type === "idle") {
+        stat.idleEvents += 1;
+        const hour = new Date(event.timestamp).getHours();
+        if (Number.isFinite(hour)) idleByHourMap.set(hour, (idleByHourMap.get(hour) || 0) + 1);
+      }
+      if (type === "scan_error") stat.errors += 1;
+      if (type === "scan_success") stat.lifetimeScans += 1;
+      statsMap.set(key, stat);
+    }
+    for (const rank of rankings) {
+      const key = rank.name.toLowerCase();
+      const stat = statsMap.get(key) || { name: rank.name, manualTyping: 0, scannerLike: 0, idleEvents: 0, errors: 0, lifetimeScans: 0 };
+      stat.lifetimeScans = rank.total;
+      statsMap.set(key, stat);
+    }
+
+    const operatorStats = Array.from(statsMap.values()).map((stat) => {
+      const state = operators.find((row) => row.name.toLowerCase() === stat.name.toLowerCase());
+      return { ...stat, module: state ? state.module : "ALL" };
+    });
+    const idleByHour = Array.from(idleByHourMap.entries())
+      .map(([hour, count]) => ({ hour, count }))
+      .sort((a, b) => a.hour - b.hour);
+    const totalRequired = modules.reduce((n, m) => n + m.required, 0);
+    const totalScanned = modules.reduce((n, m) => n + m.scanned, 0);
+
+    res.json({
+      success: true,
+      generatedAt: new Date().toISOString(),
+      period,
+      operators,
+      modules,
+      rankings,
+      operatorStats,
+      idleByHour,
+      totals: { required: totalRequired, scanned: totalScanned, pending: modules.reduce((n, m) => n + m.pending, 0), achievement: totalRequired ? Math.round(totalScanned / totalRequired * 1000) / 10 : 0 },
+      coverage: "All-time scan rankings use the live module dashboard operator totals. Typing/idle details use the most recent " + history.length + " Event_History records (" + period + "). Typing-state events are not yet reliably separated from barcode scanner input; serial values are not collected."
+    });
+  } catch (error) {
+    console.error("JARVIS dashboard data error:", String(error.message || error).slice(0, 300));
+    res.status(502).json({ success: false, error: String(error.message || error).slice(0, 250) });
+  }
+});
+
 
 app.get("/healthz", (_req, res) => {
   res.json({
