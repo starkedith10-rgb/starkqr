@@ -926,9 +926,16 @@ async function recordMonitoringEvent(event) {
     try {
       await persistMonitoringEvent(event, result);
     } catch (error) {
-      monitorDatabaseStatus.connected = false;
-      monitorDatabaseStatus.lastError = String(error.message || error).slice(0, 250);
-      console.error("JARVIS monitoring persistence failed:", monitorDatabaseStatus.lastError);
+      const message = String(error.message || error).slice(0, 250);
+      if (jarvisSheetsStatus.configured) {
+        jarvisSheetsStatus.connected = false;
+        jarvisSheetsStatus.lastError = message;
+      } else {
+        monitorDatabaseStatus.connected = false;
+        monitorDatabaseStatus.lastError = message;
+      }
+      console.error("JARVIS monitoring persistence failed:", message);
+      throw error;
     }
   }
   return result;
