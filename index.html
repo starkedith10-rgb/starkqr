@@ -1173,7 +1173,10 @@ function startJarvisDashboardMonitor(operator) {
     });
     window.addEventListener("pagehide", jarvisDashboardLogout);
     jarvisDashboardHeartbeat = setInterval(() => {
-        if (document.visibilityState !== "visible") return;
+        if (document.visibilityState !== "visible") {
+            jarvisDashboardPresence("PAGE_HIDDEN", true);
+            return;
+        }
         const state = Date.now() - jarvisDashboardLastActivity >= 60000 ? "IDLE" : "FOCUSED";
         jarvisDashboardPresence(state, true);
     }, 15000);
