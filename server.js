@@ -1175,6 +1175,7 @@ function classifyJarvisIntent(question, previous = {}) {
   else if (jarvisHas(q, [/\b(history|yesterday|previous|earlier|past events|event log|activity log|last hour|last 24 hours|last 7 days|this week)\b/])) intent = "history";
   else if (jarvisHas(q, [/\b(last scan|latest scan|most recent scan|when.*scan|recent scan)\b/])) intent = "last_scan";
   else if (jarvisHas(q, [/\b(typing|type|keying|entering|inputting)\b/])) intent = "typing";
+  else if (jarvisHas(q, [/\b(logged out|logout|logged off|signed out|signed off|closed the tab|closed tab|left the system)\b/])) intent = "logged_out";
   else if (jarvisHas(q, [/\b(idle|inactive|away|not working|not active|no activity|stopped working|not scanning)\b/])) intent = "idle";
   else if (jarvisHas(q, [/\b(who|which|anyone|operators|operator|staff|team members|users)\b/]) &&
       jarvisHas(q, [/\b(active|working|online|scanning|busy|present|available)\b/])) intent = "active";
@@ -1206,6 +1207,7 @@ function answerJarvisFromSnapshot(question, snapshot, previousContext = {}) {
   const stateOf = (o) => String(o.status || o.activityState || "UNKNOWN").toUpperCase();
   const active = operators.filter((o) => ["SCANNING", "TYPING", "PAGE ACTIVE", "PAGE OPEN", "FOCUSED"].includes(stateOf(o)));
   const idle = operators.filter((o) => stateOf(o) === "IDLE");
+  const loggedOut = operators.filter((o) => ["LOGGED OUT", "LOGGED_OUT"].includes(stateOf(o)));
   const typing = operators.filter((o) => stateOf(o) === "TYPING");
   const hidden = operators.filter((o) => ["PAGE HIDDEN", "PAGE_HIDDEN"].includes(stateOf(o)));
 
@@ -1245,6 +1247,16 @@ function answerJarvisFromSnapshot(question, snapshot, previousContext = {}) {
     return "CURRENT OPERATOR ACTIVITY\n\n" + fmtPeople(active) +
       "\n\nTracked operators: " + operators.length +
       "\nNote: active means recent scanner-page activity, not necessarily a successful scan.";
+  }
+  if (intent === "logged_out") {
+    if (snapshot.operatorPresenceReadError) {
+      return "GOOGLE SHEETS OPERATOR STATUS UNAVAILABLE\\n\\nJARVIS could not read the Operator_State tab.\\nReason: " +
+        snapshot.operatorPresenceReadError;
+    }
+    return "LOGGED-OUT OPERATORS\\n\\n" +
+      (loggedOut.length ? fmtPeople(loggedOut) : (operators.length ? "No logged-out operators found in Google Sheets." : "No operator records found in Operator_State.")) +
+      "\\n\\nTracked operator sessions: " + operators.length +
+      "\\nSource: Google Sheets • Operator_State";
   }
   if (intent === "idle") {
     if (snapshot.operatorPresenceReadError) {
@@ -1360,7 +1372,7 @@ async function answerJarvisQuestion(chatId, fromId, question, options = {}) {
 
   // Idle questions must use the durable Google Sheets Operator_State records,
   // not Render's temporary in-memory operator map.
-  if (classifiedQuestion.intent === "idle") {
+  if (["idle", "logged_out"].includes(classifiedQuestion.intent)) {
     try {
       if (!jarvisSheetsStatus.configured) {
         throw new Error("Google Sheets database is not configured on the Render service.");
@@ -1381,7 +1393,7 @@ async function answerJarvisQuestion(chatId, fromId, question, options = {}) {
     modules,
     operatorPresence: operators,
     operatorPresenceReadError,
-    operatorPresenceSource: classifiedQuestion.intent === "idle" ? "Google Sheets Operator_State" : "Render memory",
+    operatorPresenceSource: ["idle", "logged_out"].includes(classifiedQuestion.intent) ? "Google Sheets Operator_State" : "Render memory",
     telemetry: {
       lastScanAt: monitorState.lastScanAt ? new Date(monitorState.lastScanAt).toISOString() : null,
       eventCounts: monitorState.eventCounts,
