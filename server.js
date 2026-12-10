@@ -35,6 +35,8 @@ function isAllowedOrigin(origin) {
 
 app.disable("x-powered-by");
 app.use(express.json({ limit: "64kb" }));
+// pagehide logout uses a CORS-safelisted text/plain beacon so it can leave during tab close.
+app.use(express.text({ type: "text/plain", limit: "64kb" }));
 
 app.use((req, res, next) => {
   const origin = req.headers.origin;
@@ -627,6 +629,7 @@ async function persistMonitoringEvent(event, result) {
       jarvisSheetsStatus.connected = false;
       jarvisSheetsStatus.lastError = String(error.message || error).slice(0, 250);
       console.error("JARVIS Google Sheets persistence failed:", jarvisSheetsStatus.lastError);
+      throw new Error("Google Sheets save failed: " + jarvisSheetsStatus.lastError);
     }
     return;
   }
@@ -1697,7 +1700,12 @@ app.post("/api/monitor/logout", async (req, res) => {
   if (recent.length >= 30) return res.status(429).json({ success: false, error: "Logout rate limit exceeded" });
   recent.push(now);
   presenceRate.set(ip, recent);
-  const body = req.body || {};
+  let body = req.body || {};
+  // sendBeacon sends text/plain to avoid a CORS preflight during page shutdown.
+  if (typeof body === "string") {
+    try { body = JSON.parse(body); }
+    catch (_error) { return res.status(400).json({ success: false, error: "Invalid logout payload" }); }
+  }
   const operator = cleanOperator(body.operator);
   const moduleName = String(body.module || "UNKNOWN").toUpperCase().slice(0, 8);
   if (!operator || operator === "Unknown") return res.status(400).json({ success: false, error: "Operator is required" });
