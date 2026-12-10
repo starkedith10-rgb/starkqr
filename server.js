@@ -1842,6 +1842,7 @@ app.get("/api/jarvis-dashboard/data", requireDashboard, async (req, res) => {
       const key = name.toLowerCase();
       const stat = statsMap.get(key) || { name, manualTyping: 0, scannerLike: 0, idleEvents: 0, errors: 0, lifetimeScans: 0 };
       const type = String(event.eventType || "").toLowerCase();
+      if (type === "serial_manual") stat.manualTyping += 1;
       if (type === "presence_typing" || type === "typing") stat.manualTyping += 1;
       if (type === "serial_scanner" || type === "scanner_like") stat.scannerLike += 1;
       if (type === "presence_idle" || type === "idle") {
