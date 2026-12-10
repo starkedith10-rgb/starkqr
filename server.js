@@ -30,6 +30,7 @@ function isAllowedOrigin(origin) {
     const url = new URL(origin);
     return url.protocol === "https:" &&
       (url.hostname === "starkqr.netlify.app" ||
+       url.hostname === "starkqr-oq7x.onrender.com" ||
        url.hostname === "script.google.com" ||
        /^[a-z0-9-]+\.googleusercontent\.com$/i.test(url.hostname));
   } catch (_error) {
