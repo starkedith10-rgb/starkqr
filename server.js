@@ -1831,7 +1831,18 @@ app.get("/api/jarvis-dashboard/data", requireDashboard, async (req, res) => {
         rankMap.set(key, item);
       }
     }
-    const rankings = Array.from(rankMap.values()).sort((a, b) => b.total - a.total);
+    let rankings = Array.from(rankMap.values()).sort((a, b) => b.total - a.total);
+    if (period === "today") {
+      const todayMap = new Map();
+      for (const row of operators) {
+        const key = row.name.toLowerCase();
+        const item = todayMap.get(key) || { name: row.name, total: 0, modules: {} };
+        item.total += safeCount(row.scansToday);
+        item.modules[row.module] = safeCount(row.scansToday);
+        todayMap.set(key, item);
+      }
+      rankings = Array.from(todayMap.values()).sort((a, b) => b.total - a.total);
+    }
 
     const history = Array.isArray(historyResult.history) ? historyResult.history : [];
     const statsMap = new Map();
@@ -1847,7 +1858,7 @@ app.get("/api/jarvis-dashboard/data", requireDashboard, async (req, res) => {
       if (type === "serial_scanner" || type === "scanner_like") stat.scannerLike += 1;
       if (type === "presence_idle" || type === "idle") {
         stat.idleEvents += 1;
-        const hour = new Date(event.timestamp).getHours();
+        const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Kolkata", hour: "2-digit", hourCycle: "h23" }).format(new Date(event.timestamp)));
         if (Number.isFinite(hour)) idleByHourMap.set(hour, (idleByHourMap.get(hour) || 0) + 1);
       }
       if (type === "scan_error") stat.errors += 1;
