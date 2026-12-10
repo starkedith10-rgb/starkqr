@@ -2135,6 +2135,56 @@ function goBack(){
       sendPresence("PAGE_HIDDEN", true);
     });
 
+    // Record entry timing only. Never read, transmit or store the serial value.
+    let entryStartedAt = 0;
+    let entryTimes = [];
+    let entryCharCount = 0;
+
+    if (serialField) {
+      serialField.addEventListener("input", function () {
+        const now = Date.now();
+        if (!entryStartedAt) entryStartedAt = now;
+        entryTimes.push(now);
+        if (entryTimes.length > 120) entryTimes.shift();
+        entryCharCount = Math.min(100, String(serialField.value || "").length);
+      });
+    }
+
+    function reportSerialEntry() {
+      if (!entryStartedAt || !entryCharCount) {
+        entryStartedAt = 0;
+        entryTimes = [];
+        entryCharCount = 0;
+        return;
+      }
+      const endedAt = Date.now();
+      const durationMs = Math.max(0, Math.min(60000, endedAt - entryStartedAt));
+      let totalGap = 0;
+      for (let i = 1; i < entryTimes.length; i++) totalGap += entryTimes[i] - entryTimes[i - 1];
+      const averageGap = entryTimes.length > 1 ? totalGap / (entryTimes.length - 1) : 9999;
+      // Scanner input is typically a rapid burst; this is a heuristic, not proof.
+      const entryMode = entryCharCount >= 6 && durationMs <= 1500 && averageGap <= 55
+        ? "scanner" : "manual";
+
+      fetch("https://starkqr-oq7x.onrender.com/api/monitor/entry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          operator: operator,
+          module: "W2R",
+          page: page,
+          entryMode: entryMode,
+          durationMs: durationMs,
+          charCount: entryCharCount
+        }),
+        keepalive: true
+      }).catch(function () {});
+
+      entryStartedAt = 0;
+      entryTimes = [];
+      entryCharCount = 0;
+    }
+
     // Mark SCANNING only when addSerial actually adds a record.
     if (typeof window.addSerial === "function") {
       const originalAddSerial = window.addSerial;
@@ -2143,6 +2193,7 @@ function goBack(){
         const result = originalAddSerial.apply(this, arguments);
         const after = (typeof scannedRecords !== "undefined" && Array.isArray(scannedRecords)) ? scannedRecords.length : before;
         if (after > before) {
+          reportSerialEntry();
           lastActivityAt = Date.now();
           sendPresence("SCANNING", true);
           setTimeout(function () {
