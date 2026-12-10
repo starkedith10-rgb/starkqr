@@ -1728,6 +1728,8 @@ function requireDashboard(req, res, next) {
 
 app.get("/jarvis-dashboard", async (_req, res) => {
   try {
+    res.setHeader("Cache-Control", "no-store, max-age=0");
+    res.setHeader("X-Content-Type-Options", "nosniff");
     const page = await readFile(new URL("./jarvis-dashboard.html", import.meta.url), "utf8");
     res.type("html").send(page);
   } catch (error) {
