@@ -921,6 +921,44 @@ async function recordMonitoringEvent(event) {
   return result;
 }
 
+async function getJarvisOperatorActivityFromSheets() {
+  const stored = await postJarvisSheets("read", { view: "state" });
+  const rows = Array.isArray(stored.operators) ? stored.operators : [];
+  const now = Date.now();
+
+  return rows
+    .filter((row) => String(row.operator || "").trim())
+    .map((row) => {
+      const timestamp = dateToMillis(row.lastSeen || row.updatedAt);
+      const ageSeconds = timestamp ? Math.max(0, Math.floor((now - timestamp) / 1000)) : null;
+      const fresh = ageSeconds !== null && ageSeconds <= 45;
+      const rawState = String(row.state || "UNKNOWN").toUpperCase();
+      let status = "UNKNOWN";
+
+      if (!fresh) status = "IDLE";
+      else if (rawState === "IDLE") status = "IDLE";
+      else if (rawState === "PAGE_HIDDEN") status = "PAGE HIDDEN";
+      else if (rawState === "TYPING") status = "TYPING";
+      else if (rawState === "SCANNING") status = "SCANNING";
+      else if (rawState === "FOCUSED") status = "PAGE ACTIVE";
+
+      return {
+        name: String(row.operator).trim(),
+        module: String(row.module || "UNKNOWN").toUpperCase(),
+        page: row.page || "Unknown",
+        status,
+        activityState: rawState,
+        idleSeconds: status === "IDLE" ? (Number(row.idleSeconds) || ageSeconds || 0) : 0,
+        typingSeconds: 0,
+        scansToday: Number(row.dailyScanCount) || 0,
+        errors: Number(row.errorCount) || 0,
+        lastActivityAt: row.lastSeen || row.updatedAt || null,
+        minutesSinceActivity: ageSeconds === null ? null : Math.floor(ageSeconds / 60)
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 function getOperatorActivity() {
   const now = Date.now();
   return Array.from(monitorState.operators.values()).map((item) => {
@@ -1172,9 +1210,13 @@ function answerJarvisFromSnapshot(question, snapshot, previousContext = {}) {
       "\nNote: active means recent scanner-page activity, not necessarily a successful scan.";
   }
   if (intent === "idle") {
+    if (snapshot.operatorPresenceReadError) {
+      return "GOOGLE SHEETS OPERATOR STATUS UNAVAILABLE\n\nJARVIS could not read the Operator_State tab.\nReason: " +
+        snapshot.operatorPresenceReadError;
+    }
     return "IDLE / INACTIVE OPERATORS\n\n" + fmtPeople(idle) +
       (hidden.length ? "\n\nPAGE HIDDEN / SWITCHED AWAY\n" + fmtPeople(hidden) : "") +
-      "\n\nIdle status is based on the scanner page telemetry received by JARVIS.";
+      "\n\nSource: Google Sheets • Operator_State\nFreshness rule: no presence update for more than 45 seconds is reported as IDLE.";
   }
   if (intent === "last_scan") {
     const lastScan = snapshot.telemetry && snapshot.telemetry.lastScanAt;
@@ -1266,17 +1308,38 @@ async function answerJarvisQuestion(chatId, fromId, question, options = {}) {
         scanned: safeCount(item.value.totalScanned), pending: safeCount(item.value.totalPending),
         today: safeCount(item.value.totalTodayScanned), operators: item.value.nameWise || {} }
     : { module: labels[index], status: "ERROR", error: String(item.reason && item.reason.message || item.reason).slice(0, 180) });
-  const operators = getOperatorActivity().map((item) => ({
+  let operatorPresenceReadError = null;
+  let operators = getOperatorActivity().map((item) => ({
     name: item.name, module: item.module, page: item.page, status: item.status,
     activityState: item.activityState, idleSeconds: item.idleSeconds, typingSeconds: item.typingSeconds,
-    scansToday: item.scansToday, errors: item.errors
+    scansToday: item.scansToday, errors: item.errors,
+    lastActivityAt: item.lastActivityAt, minutesSinceActivity: item.minutesSinceActivity
   }));
+
+  // Idle questions must use the durable Google Sheets Operator_State records,
+  // not Render's temporary in-memory operator map.
+  if (classifiedQuestion.intent === "idle") {
+    try {
+      if (!jarvisSheetsStatus.configured) {
+        throw new Error("Google Sheets database is not configured on the Render service.");
+      }
+      operators = await getJarvisOperatorActivityFromSheets();
+    } catch (error) {
+      operatorPresenceReadError = String(error.message || error).slice(0, 250);
+      operators = [];
+      jarvisSheetsStatus.connected = false;
+      jarvisSheetsStatus.lastError = operatorPresenceReadError;
+    }
+  }
+
   const liveSnapshot = {
     checkedAt: new Date().toISOString(),
     render: { status: "ONLINE", uptimeSeconds: Math.floor(process.uptime()) },
     telegram: { configured: Boolean(BOT_TOKEN && CHAT_ID), webhookConfigured: Boolean(TELEGRAM_WEBHOOK_SECRET) },
     modules,
     operatorPresence: operators,
+    operatorPresenceReadError,
+    operatorPresenceSource: classifiedQuestion.intent === "idle" ? "Google Sheets Operator_State" : "Render memory",
     telemetry: {
       lastScanAt: monitorState.lastScanAt ? new Date(monitorState.lastScanAt).toISOString() : null,
       eventCounts: monitorState.eventCounts,
