@@ -1848,6 +1848,22 @@ process.on("uncaughtException", (error) => {
   setTimeout(() => process.exit(1), 5000).unref();
 });
 
+let jarvisSessionSweepRunning = false;
+const jarvisSessionSweepTimer = setInterval(async () => {
+  if (!jarvisSheetsStatus.configured || jarvisSessionSweepRunning) return;
+  jarvisSessionSweepRunning = true;
+  try {
+    await getJarvisOperatorActivityFromSheets();
+  } catch (error) {
+    jarvisSheetsStatus.connected = false;
+    jarvisSheetsStatus.lastError = String(error.message || error).slice(0, 250);
+    console.error("JARVIS stale-session sweep failed:", jarvisSheetsStatus.lastError);
+  } finally {
+    jarvisSessionSweepRunning = false;
+  }
+}, 30000);
+if (typeof jarvisSessionSweepTimer.unref === "function") jarvisSessionSweepTimer.unref();
+
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`R&R Team Telegram API listening on port ${PORT}`);
   if (jarvisSheetsStatus.configured) {
