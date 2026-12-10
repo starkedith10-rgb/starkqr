@@ -25,7 +25,8 @@ function isAllowedOrigin(origin) {
   try {
     const url = new URL(origin);
     return url.protocol === "https:" &&
-      (url.hostname === "script.google.com" ||
+      (url.hostname === "starkqr.netlify.app" ||
+       url.hostname === "script.google.com" ||
        /^[a-z0-9-]+\.googleusercontent\.com$/i.test(url.hostname));
   } catch (_error) {
     return false;
@@ -595,7 +596,8 @@ async function persistMonitoringEvent(event, result) {
     const current = monitorState.operators.get(operator);
     if (!current) return;
     const type = String(event.type || event.action || "").toLowerCase().replace(/[ -]/g, "_");
-    const presence = type === "presence";
+    const isLogout = ["logout", "user_logout", "session_end"].includes(type);
+    const presence = type === "presence" || isLogout;
     const signature = [event.state || "", event.module || "", event.page || ""].join("|");
     let eventType = null;
     if (["scan", "scan_success", "submission_success", "scan_submitted"].includes(type)) eventType = "scan_success";
@@ -875,6 +877,12 @@ async function recordMonitoringEventInMemory(event) {
     const current = monitorState.operators.get(operator) || { name: operator, loginAt: 0, lastSeenAt: now, lastScanAt: 0, scansToday: 0, module: moduleName, errors: 0 };
     current.loggedOutAt = now;
     current.lastSeenAt = now;
+    current.presenceAt = now;
+    current.activityState = "LOGGED_OUT";
+    current.module = moduleName;
+    current.page = String(event.page || "Unknown").slice(0, 40);
+    current.idleSince = 0;
+    current.typingSince = 0;
     monitorState.operators.set(operator, current);
     return { accepted: true, type: "logout" };
   }
@@ -926,6 +934,30 @@ async function getJarvisOperatorActivityFromSheets() {
   const rows = Array.isArray(stored.operators) ? stored.operators : [];
   const now = Date.now();
 
+  // Close stale sessions after 60 seconds without a heartbeat.
+  for (const row of rows) {
+    const operator = String(row.operator || "").trim();
+    if (!operator) continue;
+    const lastSeen = dateToMillis(row.lastSeen || row.updatedAt);
+    const stale = !lastSeen || now - lastSeen > 60000;
+    const state = String(row.state || "").toUpperCase();
+    if (stale && state !== "LOGGED_OUT") {
+      const fields = {
+        operator,
+        module: String(row.module || "UNKNOWN").toUpperCase(),
+        page: String(row.page || "Unknown"),
+        state: "LOGGED_OUT",
+        dailyScanCount: Number(row.dailyScanCount) || 0,
+        errorCount: Number(row.errorCount) || 0,
+        idleSeconds: 0
+      };
+      await postJarvisSheets("presence", fields);
+      await postJarvisSheets("event", { ...fields, eventType: "logout", details: "Heartbeat timeout: no browser activity received for 60 seconds." });
+      row.state = "LOGGED_OUT";
+      row.lastSeen = new Date().toISOString();
+    }
+  }
+
   return rows
     .filter((row) => String(row.operator || "").trim())
     .map((row) => {
@@ -935,7 +967,7 @@ async function getJarvisOperatorActivityFromSheets() {
       const rawState = String(row.state || "UNKNOWN").toUpperCase();
       let status = "UNKNOWN";
 
-      if (!fresh) status = "IDLE";
+      if (rawState === "LOGGED_OUT" || !fresh) status = "LOGGED OUT";
       else if (rawState === "IDLE") status = "IDLE";
       else if (rawState === "PAGE_HIDDEN") status = "PAGE HIDDEN";
       else if (rawState === "TYPING") status = "TYPING";
@@ -966,7 +998,7 @@ function getOperatorActivity() {
     const ageMs = last ? Math.max(0, now - last) : null;
     const presenceFresh = item.presenceAt && now - item.presenceAt <= 45000;
     let status = "IDLE";
-    if (item.loggedOutAt) status = "LOGGED OUT";
+    if (item.loggedOutAt || (ageMs !== null && ageMs > 60000)) status = "LOGGED OUT";
     else if (item.lastScanAt && now - item.lastScanAt <= 10000) status = "SCANNING";
     else if (presenceFresh && item.activityState === "TYPING") status = "TYPING";
     else if (presenceFresh && item.activityState === "SCANNING") status = "SCANNING";
@@ -1656,6 +1688,29 @@ app.get("/healthz", (_req, res) => {
 
 // Low-sensitivity scanner presence telemetry. Never accepts or stores serial-number values.
 const presenceRate = new Map();
+app.post("/api/monitor/logout", async (req, res) => {
+  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
+  const now = Date.now();
+  const recent = (presenceRate.get(ip) || []).filter((time) => now - time < 60000);
+  if (recent.length >= 30) return res.status(429).json({ success: false, error: "Logout rate limit exceeded" });
+  recent.push(now);
+  presenceRate.set(ip, recent);
+  const body = req.body || {};
+  const operator = cleanOperator(body.operator);
+  const moduleName = String(body.module || "UNKNOWN").toUpperCase().slice(0, 8);
+  if (!operator || operator === "Unknown") return res.status(400).json({ success: false, error: "Operator is required" });
+  try {
+    const result = await recordMonitoringEvent({
+      type: "logout", operator, module: moduleName,
+      page: String(body.page || "Unknown").slice(0, 40)
+    });
+    return res.json({ success: true, ...result });
+  } catch (error) {
+    console.error("Logout telemetry error:", error.message);
+    return res.status(500).json({ success: false, error: "Unable to record operator logout" });
+  }
+});
+
 app.post("/api/monitor/presence", async (req, res) => {
   const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
   const now = Date.now();
