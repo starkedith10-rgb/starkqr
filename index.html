@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>STARK INDUSTRIES - Control Center</title>
+<title>STARK SOLUTIONS - Control Center</title>
 
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -27,7 +27,7 @@ html,body{
 
 body{overflow-x:hidden;}
 
-/* REFERENCE-MATCH STARK QR LOADING HUD */
+/* REFERENCE-MATCH STARK SOLUTIONS LOADING HUD */
 #loadingScreen{position:fixed;inset:0;z-index:999999;display:flex;flex-direction:column;overflow:hidden;padding:2.2vh 2.4vw 1.5vh;background:radial-gradient(ellipse at 51% 61%,rgba(0,123,255,.24),transparent 32%),radial-gradient(ellipse at 76% 83%,rgba(0,87,180,.18),transparent 28%),linear-gradient(115deg,#010711 0%,#031326 48%,#010914 100%);color:#eaf8ff}
 #loadingScreen:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.22;background-image:linear-gradient(rgba(18,147,220,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(18,147,220,.12) 1px,transparent 1px);background-size:34px 34px;mask-image:radial-gradient(ellipse,#000 25%,transparent 88%)}
 .hud-frame{position:absolute;inset:14px;border:2px solid rgba(0,185,255,.75);clip-path:polygon(0 5%,2.5% 0,10% 0,11% 1%,39% 1%,40% 0,60% 0,61% 1%,89% 1%,90% 0,97.5% 0,100% 5%,100% 95%,97.5% 100%,90% 100%,89% 99%,61% 99%,60% 100%,40% 100%,39% 99%,11% 99%,10% 100%,2.5% 100%,0 95%);box-shadow:inset 0 0 34px rgba(0,164,255,.13),0 0 18px rgba(0,174,255,.28);pointer-events:none}
@@ -432,7 +432,7 @@ tbody tr:hover{background:rgba(42,139,211,.07);}
 }
 
 /* =========================================================
-   STARK QR CONTROL CENTER - UI POLISH ONLY
+   STARK SOLUTIONS CONTROL CENTER - UI POLISH ONLY
    Existing HTML IDs, JavaScript, events and data flow preserved.
 ========================================================= */
 :root{color-scheme:dark;--stark-bg:#060f1c;--stark-line:rgba(86,174,235,.18);--stark-blue:#299cff;--stark-cyan:#35d2ff;}
@@ -696,7 +696,7 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
 
 </style>
 
-<!-- STARK QR: basic source-view deterrent (not a security boundary) -->
+<!-- STARK SOLUTIONS: basic source-view deterrent (not a security boundary) -->
 <script id="stark-source-view-deterrent">
 (function () {
   'use strict';
@@ -718,7 +718,7 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
 
 <div id="loadingScreen" aria-live="polite">
     <div class="simple-loader-card">
-        <img class="loading-brand-logo" src="assets/stark-industries-logo.svg" alt="STARK INDUSTRIES">
+        <img class="loading-brand-logo" src="assets/stark-industries-logo.svg" alt="STARK SOLUTIONS">
         <div class="simple-subtitle">INTELLIGENCE • OPERATIONS • CONTROL</div>
         <div class="reactor-wrap">
             <div class="reactor-orbit" aria-hidden="true"></div>
@@ -735,7 +735,7 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
             <div>◷ <span>Loading SRN Systems</span><b class="pending" id="loadStep5">Pending...</b></div>
             <div>◷ <span>Calibrating Analytics</span><b class="pending" id="loadStep6">Pending...</b></div>
         </div>
-        <div class="simple-footer">STARK INDUSTRIES <span>•</span> SYSTEMS ONLINE</div>
+        <div class="simple-footer">STARK SOLUTIONS <span>•</span> SYSTEMS ONLINE</div>
     </div>
 </div>
 
@@ -743,7 +743,7 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
 
     <div class="topbar">
         <div class="brand">
-            <img class="dashboard-brand-logo" src="assets/stark-industries-logo.svg" alt="STARK INDUSTRIES">
+            <img class="dashboard-brand-logo" src="assets/stark-industries-logo.svg" alt="STARK SOLUTIONS">
         </div>
 
         <div class="top-right">
@@ -832,7 +832,7 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
         </ul>
 
         <div class="sidebar-footer">
-            STARK QR v2.0
+            STARK SOLUTIONS v2.0
             <br>
             WAREHOUSE MONITORING
         </div>
@@ -1072,7 +1072,7 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
                 <span class="live-dot"></span>
                 LIVE DATA CONNECTION
             </div>
-            <div>STARK QR CONTROL CENTER</div>
+            <div>STARK SOLUTIONS CONTROL CENTER</div>
         </div>
 
     </main>
@@ -1213,7 +1213,7 @@ function startJarvisDashboardMonitor(operator) {
     let percent = 0;
     const loadingQR = document.getElementById("loadingQR");
     if (loadingQR && typeof QRCode !== "undefined" && !loadingQR.hasChildNodes()) {
-        new QRCode(loadingQR, {text:"STARK QR | W2R | R2W | SRN",width:120,height:120,colorDark:"#031326",colorLight:"#effaff",correctLevel:QRCode.CorrectLevel.H});
+        new QRCode(loadingQR, {text:"STARK SOLUTIONS | W2R | R2W | SRN",width:120,height:120,colorDark:"#031326",colorLight:"#effaff",correctLevel:QRCode.CorrectLevel.H});
     }
 
     const loadingBar = document.getElementById("loadingBar");
