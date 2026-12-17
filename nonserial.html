@@ -212,24 +212,12 @@ body{display:flex;flex-direction:column}
   }, true);
 })();
 </script>
-<style>
-/* STARK SOLUTIONS mobile header */
-@media(max-width:600px){
-  .topbar{height:auto;min-height:0;padding:12px 14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
-  .topbar .brand{width:100%;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;text-align:center}
-  .topbar .brand>img{width:min(72vw,250px)!important;max-height:48px!important;height:auto}
-  .topbar .brand-text{width:100%;min-width:0;text-align:center}
-  .topbar .brand-text h1{font-size:14px;line-height:1.25;letter-spacing:.7px;white-space:normal}
-  .topbar .brand-text span{display:block;margin-top:3px;font-size:10px;line-height:1.35;letter-spacing:.8px;white-space:normal}
-  .topbar .top-right{width:100%;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:10px}
-}
-</style>
 
 </head>
 
 <body>
   <div class="topbar">
-    <div class="brand"><img src="assets/stark-solutions-logo.svg" alt="STARK SOLUTIONS" style="width:190px;max-height:42px;object-fit:contain;filter:drop-shadow(0 0 8px rgba(0,174,255,.3))"><div class="brand-text"><h1>STARK SOLUTIONS</h1><span>WAREHOUSE QR MANAGEMENT SYSTEM</span></div></div>
+    <div class="brand"><div class="brand-icon">QR</div><div class="brand-text"><h1>STARK SOLUTIONS</h1><span>WAREHOUSE QR MANAGEMENT SYSTEM</span></div></div>
     <div class="top-right"><div class="page-badge">NON-SERIAL QR</div><div class="user-badge" id="userBadge">USER</div><a class="dashboard-nav" href="index.html" aria-label="Return to STARK SOLUTIONS Dashboard">← Dashboard</a></div>
   </div>
   <div class="container">
