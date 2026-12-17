@@ -544,6 +544,13 @@ input:focus{
 
 }
 
+
+/* APPROVED STARK SOLUTIONS INDUSTRIAL WORDMARK */
+.brand-logo-wrap{width:100%;margin:2px auto 7px;display:flex;justify-content:center;align-items:center}
+.login-brand-logo{display:block;width:min(100%,340px);height:auto;max-height:76px;object-fit:contain;filter:drop-shadow(0 0 12px rgba(0,155,255,.34))}
+.login-container{background:radial-gradient(ellipse at 50% 0%,rgba(0,112,190,.16),transparent 55%),linear-gradient(145deg,rgba(12,31,48,.97),rgba(5,17,29,.98));border-color:#286080;box-shadow:0 20px 70px rgba(0,0,0,.55),0 0 30px rgba(0,137,255,.12),inset 0 0 35px rgba(0,190,255,.045)}
+@media(max-width:500px){.login-brand-logo{max-height:68px}}
+
 </style>
 
 
@@ -598,9 +605,7 @@ input:focus{
 
   <!-- BRAND -->
 
-  <div class="brand-title" style="font-weight:1000;font-style:italic;letter-spacing:1.2px;-webkit-text-stroke:.35px currentColor;text-shadow:0 0 10px rgba(0,177,255,.35)">
-    STARK SOLUTIONS
-  </div>
+  <div class="brand-logo-wrap"><img class="login-brand-logo" src="assets/stark-solutions-logo.svg" alt="STARK SOLUTIONS"></div>
 
   <div class="brand-subtitle">
     WAREHOUSE MANAGEMENT SYSTEM
