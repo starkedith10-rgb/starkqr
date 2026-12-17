@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>STARK SOLUTIONS - Accept</title>
+<title>STARK QR - Accept</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
@@ -58,7 +58,7 @@ button:disabled{opacity:.4;cursor:not-allowed;transform:none}
 @media(max-width:520px){body{padding:12px}.panel{padding:14px}h1{font-size:20px}textarea{min-height:260px}.rules{grid-template-columns:1fr}}
 </style>
 
-<!-- STARK SOLUTIONS: basic source-view deterrent (not a security boundary) -->
+<!-- STARK QR: basic source-view deterrent (not a security boundary) -->
 <script id="stark-source-view-deterrent">
 (function () {
   'use strict';
@@ -74,19 +74,6 @@ button:disabled{opacity:.4;cursor:not-allowed;transform:none}
   }, true);
 })();
 </script>
-<style>
-/* STARK SOLUTIONS mobile header */
-@media(max-width:520px){
-  header.top{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px 14px;text-align:center}
-  header.top .brand{width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px}
-  header.top .brand>img{width:min(72vw,250px)!important;max-height:48px!important;height:auto}
-  header.top .brand>div{text-align:center;min-width:0}
-  header.top h1{font-size:16px;line-height:1.25}
-  header.top .sub{font-size:10px;line-height:1.4}
-  header.top .top-right{width:100%;display:flex;justify-content:center;flex-wrap:wrap;gap:10px}
-}
-</style>
-
 </head>
 <body>
 <div class="page">
@@ -150,7 +137,7 @@ button:disabled{opacity:.4;cursor:not-allowed;transform:none}
 (function(){
 "use strict";
 
-// Match the login session used by the other STARK SOLUTIONS pages.
+// Match the login session used by the other STARK QR pages.
 var loggedInUser=sessionStorage.getItem("wms_user");
 if(!loggedInUser){
     window.location.replace("login.html");
