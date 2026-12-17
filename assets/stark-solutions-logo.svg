@@ -1,5 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 220" role="img" aria-labelledby="title" preserveAspectRatio="xMidYMid meet">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 280" role="img" aria-labelledby="title" preserveAspectRatio="xMidYMid meet">
 <title id="title">STARK SOLUTIONS</title>
-<path d="M28 20 H1565 L1310 205" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="square" stroke-linejoin="miter"/>
-<text x="28" y="155" fill="#fff" font-family="Arial Black, Impact, 'DejaVu Sans', sans-serif" font-size="150" font-weight="900" font-style="italic" letter-spacing="-9" textLength="1305" lengthAdjust="spacingAndGlyphs">STARK SOLUTIONS</text>
+<defs><linearGradient id="steel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f7fa"/><stop offset=".48" stop-color="#aeb8c1"/><stop offset="1" stop-color="#66717d"/></linearGradient><filter id="rough"><feTurbulence type="fractalNoise" baseFrequency=".72" numOctaves="2" seed="8" result="noise"/><feDisplacementMap in="SourceGraphic" in2="noise" scale="1.7" xChannelSelector="R" yChannelSelector="G"/></filter><mask id="stencil"><rect width="100%" height="100%" fill="white"/><g fill="black" opacity=".96"><path d="M220 92h22v13h-22zM412 92h22v13h-22zM596 92h22v13h-22zM790 92h22v13h-22zM1000 92h22v13h-22zM1200 92h22v13h-22zM1400 92h22v13h-22z"/></g></mask></defs>
+<path d="M70 42H1515L1375 242H70" fill="none" stroke="url(#steel)" stroke-width="9" stroke-linecap="square" stroke-linejoin="miter"/><path d="M90 56H1482" stroke="#dce5ed" stroke-width="2" opacity=".7"/>
+<text x="92" y="205" fill="url(#steel)" stroke="#e3e8ed" stroke-width="1.2" paint-order="stroke" font-family="Impact,'Arial Black',sans-serif" font-size="170" font-weight="900" font-style="italic" letter-spacing="-8" textLength="1280" lengthAdjust="spacingAndGlyphs" filter="url(#rough)" mask="url(#stencil)">STARK SOLUTIONS</text><path d="M92 220H1378" stroke="#aeb9c5" stroke-width="2" opacity=".75"/>
 </svg>
