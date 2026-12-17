@@ -647,6 +647,62 @@ input[type="file"]{
   }, true);
 })();
 </script>
+<style>
+/* Mobile header fix: keep the station title and subtitle clear of the logo and Dashboard button */
+@media (max-width:600px){
+  .topbar{
+    height:auto;
+    min-height:0;
+    padding:12px 14px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:12px;
+  }
+  .topbar .brand{
+    width:100%;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    min-width:0;
+  }
+  .topbar .brand > img{
+    width:min(72vw,260px)!important;
+    max-height:48px!important;
+    height:auto;
+  }
+  .topbar .brand-text{
+    width:100%;
+    min-width:0;
+    text-align:center;
+  }
+  .topbar .brand-text h1{
+    margin:0;
+    font-size:14px;
+    line-height:1.25;
+    letter-spacing:.7px;
+    white-space:normal;
+  }
+  .topbar .brand-text span{
+    display:block;
+    margin-top:3px;
+    font-size:10px;
+    line-height:1.35;
+    letter-spacing:.8px;
+    white-space:normal;
+  }
+  .topbar .top-right{
+    width:100%;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    gap:10px;
+  }
+}
+</style>
 </head>
 
 <body>
