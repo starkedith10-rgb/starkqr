@@ -712,6 +712,17 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
   }, true);
 })();
 </script>
+<style>
+/* STARK SOLUTIONS mobile dashboard header */
+@media(max-width:600px){
+  #dashboard .topbar{height:auto;min-height:64px;padding:10px 12px;gap:10px;flex-wrap:wrap;align-items:center}
+  #dashboard .brand{flex:0 1 auto;min-width:0}
+  #dashboard .dashboard-brand-logo{width:clamp(125px,42vw,170px);max-height:34px}
+  #dashboard .top-right{display:flex;flex:1 1 100%;min-width:0;justify-content:center;flex-wrap:wrap;gap:8px}
+  #dashboard .system-status{font-size:10px}
+}
+</style>
+
 </head>
 
 <body>
