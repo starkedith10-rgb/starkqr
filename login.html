@@ -551,6 +551,27 @@ input:focus{
 .login-container{background:radial-gradient(ellipse at 50% 0%,rgba(0,112,190,.16),transparent 55%),linear-gradient(145deg,rgba(12,31,48,.97),rgba(5,17,29,.98));border-color:#286080;box-shadow:0 20px 70px rgba(0,0,0,.55),0 0 30px rgba(0,137,255,.12),inset 0 0 35px rgba(0,190,255,.045)}
 @media(max-width:500px){.login-brand-logo{max-height:68px}}
 
+
+@import url('https://fonts.googleapis.com/css2?family=Black+Ops+One&display=swap');
+.stark-metal-wordmark{
+  display:inline-block;
+  font-family:'Black Ops One','Impact',sans-serif;
+  font-size:clamp(27px,6vw,48px);
+  font-weight:normal;
+  letter-spacing:clamp(1px,.45vw,4px);
+  line-height:1.12;
+  text-transform:uppercase;
+  white-space:nowrap;
+  transform:skewX(-12deg);
+  background:linear-gradient(180deg,#f2f2f2 0%,#a9abae 35%,#6e7074 50%,#c9cacc 70%,#8b8d90 100%);
+  -webkit-background-clip:text;
+  background-clip:text;
+  color:transparent;
+  -webkit-text-stroke:1px #5a5c5f;
+  filter:drop-shadow(0 2px 2px rgba(0,0,0,.35));
+}
+.login-brand-logo{display:inline-block;width:auto;height:auto;max-width:100%;max-height:none;object-fit:initial}
+
 </style>
 
 
@@ -605,7 +626,7 @@ input:focus{
 
   <!-- BRAND -->
 
-  <div class="brand-logo-wrap"><img class="login-brand-logo" src="assets/stark-solutions-logo.svg" alt="STARK SOLUTIONS"></div>
+  <div class="brand-logo-wrap"><div class="stark-metal-wordmark login-brand-logo" role="img" aria-label="STARK SOLUTIONS">STARK SOLUTIONS</div></div>
 
   <div class="brand-subtitle">
     WAREHOUSE MANAGEMENT SYSTEM
