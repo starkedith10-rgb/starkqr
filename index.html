@@ -735,6 +735,12 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
 .dashboard-brand-logo{width:auto!important;height:auto!important;max-width:34vw;max-height:none!important;font-size:clamp(17px,2.6vw,30px);line-height:1.1;letter-spacing:clamp(1px,.35vw,3px)}
 @media(max-width:650px){.loading-brand-logo{font-size:clamp(27px,8vw,46px)}.dashboard-brand-logo{font-size:clamp(15px,4vw,21px);max-width:42vw}}
 
+
+/* STARK SOLUTIONS uploaded logo asset — preserve existing page layout */
+.loading-brand-logo{display:block;width:min(90vw,1120px)!important;height:auto!important;max-width:92vw!important;max-height:clamp(105px,25vh,250px)!important;object-fit:contain!important;margin:4vh auto 0!important;font-size:initial!important;filter:drop-shadow(0 0 14px rgba(0,174,255,.42))}
+.dashboard-brand-logo{display:block;width:clamp(165px,19vw,230px)!important;height:auto!important;max-width:34vw!important;max-height:44px!important;object-fit:contain!important;font-size:initial!important;filter:drop-shadow(0 0 7px rgba(0,174,255,.22))}
+@media(max-width:650px){.loading-brand-logo{width:94vw!important;max-height:20vh!important;margin-top:5vh!important}.dashboard-brand-logo{width:clamp(135px,45vw,185px)!important;max-width:42vw!important;max-height:36px!important}}
+
 </style>
 
 <!-- STARK SOLUTIONS: basic source-view deterrent (not a security boundary) -->
@@ -760,7 +766,7 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
 
 <div id="loadingScreen" aria-live="polite">
     <div class="simple-loader-card">
-        <div class="stark-metal-wordmark loading-brand-logo" role="img" aria-label="STARK SOLUTIONS">STARK SOLUTIONS</div>
+        <img src="assets/stark-solutions-no-blue.png" alt="STARK SOLUTIONS" class="loading-brand-logo">
         <div class="simple-subtitle">INTELLIGENCE • OPERATIONS • CONTROL</div>
         <div class="reactor-wrap">
             <div class="reactor-orbit" aria-hidden="true"></div>
@@ -785,7 +791,7 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
 
     <div class="topbar">
         <div class="brand">
-            <div class="stark-metal-wordmark dashboard-brand-logo" role="img" aria-label="STARK SOLUTIONS">STARK SOLUTIONS</div>
+            <img src="assets/stark-solutions-no-blue.png" alt="STARK SOLUTIONS" class="dashboard-brand-logo">
         </div>
 
         <div class="top-right">
