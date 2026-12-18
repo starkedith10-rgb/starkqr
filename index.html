@@ -714,6 +714,27 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
 .dashboard-brand-logo{width:clamp(165px,19vw,230px);max-height:44px}
 @media(max-width:650px){.simple-loader-card{padding:12vh 5vw 5vh}.loading-brand-logo{width:94vw;max-height:20vh;margin-top:5vh}.reactor-wrap{height:21vh;width:65vw;margin-bottom:1vh}.simple-loading-title{margin-top:2vh}.simple-progress-track{width:82vw}.simple-footer{letter-spacing:3px}.dashboard-brand-logo{width:clamp(135px,45vw,185px);max-height:36px}}
 
+
+/* STARK SOLUTIONS metallic Black Ops One wordmark */
+@import url('https://fonts.googleapis.com/css2?family=Black+Ops+One&display=swap');
+.stark-metal-wordmark{
+  display:inline-block;
+  font-family:'Black Ops One','Impact',sans-serif;
+  font-weight:normal;
+  text-transform:uppercase;
+  white-space:nowrap;
+  transform:skewX(-12deg);
+  background:linear-gradient(180deg,#f2f2f2 0%,#a9abae 35%,#6e7074 50%,#c9cacc 70%,#8b8d90 100%);
+  -webkit-background-clip:text;
+  background-clip:text;
+  color:transparent;
+  -webkit-text-stroke:1px #5a5c5f;
+  filter:drop-shadow(0 2px 2px rgba(0,0,0,.35));
+}
+.loading-brand-logo{width:auto!important;height:auto!important;max-width:92vw;max-height:none!important;margin:0 auto 2vh;font-size:clamp(32px,6vw,72px);line-height:1.12;letter-spacing:clamp(1px,.5vw,4px)}
+.dashboard-brand-logo{width:auto!important;height:auto!important;max-width:34vw;max-height:none!important;font-size:clamp(17px,2.6vw,30px);line-height:1.1;letter-spacing:clamp(1px,.35vw,3px)}
+@media(max-width:650px){.loading-brand-logo{font-size:clamp(27px,8vw,46px)}.dashboard-brand-logo{font-size:clamp(15px,4vw,21px);max-width:42vw}}
+
 </style>
 
 <!-- STARK SOLUTIONS: basic source-view deterrent (not a security boundary) -->
@@ -739,7 +760,7 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
 
 <div id="loadingScreen" aria-live="polite">
     <div class="simple-loader-card">
-        <img class="loading-brand-logo" src="assets/stark-solutions-logo.svg" alt="STARK SOLUTIONS">
+        <div class="stark-metal-wordmark loading-brand-logo" role="img" aria-label="STARK SOLUTIONS">STARK SOLUTIONS</div>
         <div class="simple-subtitle">INTELLIGENCE • OPERATIONS • CONTROL</div>
         <div class="reactor-wrap">
             <div class="reactor-orbit" aria-hidden="true"></div>
@@ -764,7 +785,7 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
 
     <div class="topbar">
         <div class="brand">
-            <img class="dashboard-brand-logo" src="assets/stark-solutions-logo.svg" alt="STARK SOLUTIONS">
+            <div class="stark-metal-wordmark dashboard-brand-logo" role="img" aria-label="STARK SOLUTIONS">STARK SOLUTIONS</div>
         </div>
 
         <div class="top-right">
