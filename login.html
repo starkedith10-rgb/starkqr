@@ -572,6 +572,11 @@ input:focus{
 }
 .login-brand-logo{display:inline-block;width:auto;height:auto;max-width:100%;max-height:none;object-fit:initial}
 
+
+/* Use the uploaded STARK SOLUTIONS logo; retain the Avengers emblem above it */
+.login-brand-logo{display:block;width:min(100%,340px)!important;height:auto!important;max-width:100%!important;max-height:100px!important;object-fit:contain!important;filter:drop-shadow(0 0 12px rgba(0,155,255,.34))}
+@media(max-width:500px){.login-brand-logo{max-height:82px!important}}
+
 </style>
 
 
@@ -626,7 +631,7 @@ input:focus{
 
   <!-- BRAND -->
 
-  <div class="brand-logo-wrap"><div class="stark-metal-wordmark login-brand-logo" role="img" aria-label="STARK SOLUTIONS">STARK SOLUTIONS</div></div>
+  <div class="brand-logo-wrap"><img src="assets/stark-solutions-no-blue.png" alt="STARK SOLUTIONS" class="login-brand-logo"></div>
 
   <div class="brand-subtitle">
     WAREHOUSE MANAGEMENT SYSTEM
