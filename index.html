@@ -857,6 +857,25 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
   #loadingScreen *{animation:none!important;transition:none!important}
 }
 
+
+/* LOGO GLOW FIX: remove the masked duplicate-looking glint layer */
+#loadingScreen .glint,
+#loadingScreen .glint.ready{
+  display:none !important;
+  visibility:hidden !important;
+  animation:none !important;
+  background:none !important;
+  -webkit-mask-image:none !important;
+  mask-image:none !important;
+}
+#loadingScreen .loading-brand-logo{
+  filter:drop-shadow(0 0 7px rgba(0,155,255,.30)) !important;
+  animation:none !important;
+}
+#loadingScreen.complete .loading-brand-logo{
+  animation:none !important;
+}
+
 </style>
 
 <!-- STARK SOLUTIONS: basic source-view deterrent (not a security boundary) -->
