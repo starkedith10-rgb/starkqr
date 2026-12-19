@@ -1272,7 +1272,7 @@ function startJarvisDashboardMonitor(operator) {
         {at:0,message:"VERIFYING OPERATOR SESSION..."},
         {at:25,message:"PREPARING CONTROL CENTER..."},
         {at:55,message:"CONNECTING TO LIVE DASHBOARD DATA..."},
-        {at:82,message:"FINALIZING W2R / R2W / SRN..."}
+        {at:82,message:"FINALIZING CONTROL CENTER..." }
     ];
 
     // Progress is intentionally capped until the first dashboard data request finishes.
@@ -1294,13 +1294,17 @@ function startJarvisDashboardMonitor(operator) {
         loadingBar.style.width = "100%";
         loadingPercent.innerText = "100%";
         loadingMessage.innerText = "SYSTEMS ONLINE";
-        ["loadStep3","loadStep4","loadStep5","loadStep6"].forEach(function(id){
-            const step = document.getElementById(id);
-            if(step){
-                step.innerText = "✓ Complete";
-                step.className = "complete";
-            }
-        });
+        const w2rStep = document.getElementById("loadStep3");
+        if(w2rStep){
+            w2rStep.innerText = "✓ W2R dashboard loaded";
+            w2rStep.className = "complete";
+        }
+        const r2wStep = document.getElementById("loadStep4");
+        const srnStep = document.getElementById("loadStep5");
+        const analyticsStep = document.getElementById("loadStep6");
+        if(r2wStep){ r2wStep.innerText = "Ready when selected"; r2wStep.className = "pending"; }
+        if(srnStep){ srnStep.innerText = "Ready when selected"; srnStep.className = "pending"; }
+        if(analyticsStep){ analyticsStep.innerText = "Dashboard ready"; analyticsStep.className = "complete"; }
 
         // Keep the branded screen visible briefly after the first data load settles.
         setTimeout(function(){
