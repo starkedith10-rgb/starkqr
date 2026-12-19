@@ -741,6 +741,24 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
 .dashboard-brand-logo{display:block;width:clamp(165px,19vw,230px)!important;height:auto!important;max-width:34vw!important;max-height:44px!important;object-fit:contain!important;font-size:initial!important;filter:drop-shadow(0 0 7px rgba(0,174,255,.22))}
 @media(max-width:650px){.loading-brand-logo{width:94vw!important;max-height:20vh!important;margin-top:5vh!important}.dashboard-brand-logo{width:clamp(135px,45vw,185px)!important;max-width:42vw!important;max-height:36px!important}}
 
+
+/* USER-PROVIDED STARK SOLUTIONS LOADING DESIGN */
+#loadingScreen{position:fixed;inset:0;z-index:999999;display:flex;align-items:center;justify-content:center;overflow:auto;padding:0;color:#eaf8ff;isolation:isolate;background:radial-gradient(ellipse at 50% 79%,rgba(0,139,255,.34),transparent 30%),radial-gradient(ellipse at 50% 100%,rgba(0,81,175,.28),transparent 42%),linear-gradient(180deg,#010611 0%,#031326 56%,#010712 100%)}
+#loadingScreen:before,#loadingScreen:after{content:"";position:absolute;pointer-events:none}
+#loadingScreen:before{inset:0;z-index:-1;opacity:.28;background-image:linear-gradient(rgba(0,190,255,.13) 1px,transparent 1px),linear-gradient(90deg,rgba(0,190,255,.13) 1px,transparent 1px);background-size:48px 48px;-webkit-mask-image:radial-gradient(ellipse,#000 15%,transparent 78%);mask-image:radial-gradient(ellipse,#000 15%,transparent 78%)}
+#loadingScreen:after{left:0;right:0;bottom:12%;height:1px;background:linear-gradient(90deg,transparent,#087dff 20%,#69dfff 50%,#087dff 80%,transparent);box-shadow:0 0 22px #008cff}
+.simple-loader-card{position:relative;width:100%;height:100%;min-height:100vh;padding:7vh 4vw 4vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;overflow:hidden;border:0;clip-path:none;background:transparent;box-shadow:none}
+.simple-loader-card:before{content:none}
+.loading-brand-logo{display:block;height:auto;object-fit:contain;margin:0 auto 6vh;width:min(90vw,1120px);max-height:clamp(105px,25vh,250px);filter:drop-shadow(0 0 14px rgba(0,174,255,.42))}
+.simple-loading-title{margin-top:0;font-size:clamp(16px,2vw,25px);font-weight:500;letter-spacing:2px;color:#c7f5ff;text-shadow:none}
+.simple-progress-track{width:min(520px,65vw);height:7px;margin:18px auto 0;padding:2px;border:1px solid rgba(0,195,255,.5);background:#06172a;overflow:hidden;box-shadow:none}
+.simple-progress-bar{width:0;height:100%;background:linear-gradient(90deg,#087dff,#00d9ff,#c7fbff);box-shadow:none;transition:width .12s linear}
+.simple-progress-percent{margin-top:8px;font-size:12px;font-weight:800;color:#8edcff;text-align:center;letter-spacing:0}
+.simple-footer{position:relative;z-index:3;margin-top:2vh;padding-top:1vh;font-size:clamp(9px,1vw,13px);font-weight:800;letter-spacing:clamp(3px,.8vw,8px);color:#c5e7ff;text-shadow:none}
+.simple-footer span{color:#00caff}
+@media(max-width:650px){.simple-loader-card{padding:12vh 5vw 5vh}.loading-brand-logo{width:94vw;margin-top:5vh;max-height:25vh}.simple-progress-track{width:82vw}.simple-footer{letter-spacing:3px}}
+@media(prefers-reduced-motion:reduce){#loadingScreen *{animation:none!important;transition:none!important}}
+
 </style>
 
 <!-- STARK SOLUTIONS: basic source-view deterrent (not a security boundary) -->
@@ -765,12 +783,14 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
 <body>
 
 <div id="loadingScreen" aria-live="polite">
-    <div class="simple-loader-card">
-        <img src="assets/stark-solutions-no-blue.png" alt="STARK SOLUTIONS" class="loading-brand-logo">
-        <div class="simple-subtitle">INTELLIGENCE • OPERATIONS • CONTROL</div>
-        <div class="reactor-wrap">
-            <div class="reactor-orbit" aria-hidden="true"></div>
-            <div class="simple-spinner" aria-hidden="true"><div class="reactor-core"></div></div>
+  <div class="simple-loader-card">
+    <img src="assets/stark-solutions-no-blue.png" alt="STARK SOLUTIONS" class="loading-brand-logo">
+    <div class="simple-loading-title" id="loadingMessage">INITIALIZING SYSTEM...</div>
+    <div class="simple-progress-track"><div id="loadingBar" class="simple-progress-bar"></div></div>
+    <div class="simple-progress-percent" id="loadingPercent">0%</div>
+    <div class="simple-footer">STARK SOLUTIONS <span>&bull;</span> SYSTEMS ONLINE</div>
+  </div>
+</div>
         </div>
         <div class="simple-loading-title" id="loadingMessage">INITIALIZING SYSTEM...</div>
         <div class="simple-progress-track"><div id="loadingBar" class="simple-progress-bar"></div></div>
