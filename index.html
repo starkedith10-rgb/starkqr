@@ -59,9 +59,13 @@ body{overflow-x:hidden;}
 #loadingScreen.complete .loading-brand-logo{animation:logoflash .9s ease}
 @keyframes barflash{50%{filter:brightness(2.4)}}
 @keyframes logoflash{40%{filter:drop-shadow(0 0 30px rgba(90,215,255,.95)) brightness(1.6)}}
-#loadingScreen.closing{pointer-events:none;animation:shutter .95s cubic-bezier(.7,0,.2,1) forwards}
-@keyframes shutter{0%{clip-path:inset(0);opacity:1}60%{clip-path:inset(49.6% 0 49.6% 0);opacity:1}100%{clip-path:inset(49.6% 0 49.6% 0);opacity:0}}
 #loadingScreen.gone{display:none}
+.door{position:fixed;inset:0;z-index:1000000;pointer-events:none;will-change:transform;transition:transform 1.15s cubic-bezier(.76,0,.24,1) .25s}
+.door-l{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+.door-r{clip-path:inset(0 0 0 var(--split))}
+.door-edge{position:absolute;top:0;bottom:0;width:30px;pointer-events:none;z-index:5}
+.door-l .door-edge{left:calc(var(--split) - 30px);background:linear-gradient(90deg,transparent,rgba(0,200,255,.45));border-right:2px solid #8aeaff}
+.door-r .door-edge{left:var(--split);background:linear-gradient(270deg,transparent,rgba(0,200,255,.45));border-left:2px solid #8aeaff}
 @media(max-width:650px){.loading-brand-logo{max-width:94vw;max-height:16vh}.simple-progress-track{width:82vw}.simple-footer{letter-spacing:3px}}
 @media(prefers-reduced-motion:reduce){.scan{display:none}#loadingScreen *{animation:none!important;transition:none!important}}
 
@@ -1458,15 +1462,54 @@ function startJarvisDashboardMonitor(operator) {
         });
     }
 
+    const SPLIT = 0.4112; // Door split aligns with the gap between STARK and SOLUTIONS.
+    let doors = [];
+    let doorTimer = 0;
+
+    function clearDoors(){
+        window.clearTimeout(doorTimer);
+        doors.forEach(door => door.remove());
+        doors = [];
+    }
+
     function finishLoading(){
-        // Show the real dashboard underneath before the loading-screen shutter closes.
-        // This lets the shutter reveal the dashboard instead of an empty background.
+        clearDoors();
+
+        // Reveal the initialized dashboard underneath the two moving loading-screen doors.
         dashboard.style.display = "block";
-        loadingScreen.classList.add("closing");
-        window.setTimeout(()=>{
-            loadingScreen.classList.add("gone");
-            loadingScreen.style.display = "none";
-        },950);
+
+        const logoRect = logo.getBoundingClientRect();
+        const split = Math.round(logoRect.left + logoRect.width * SPLIT);
+        const viewportWidth = window.innerWidth;
+
+        function makeDoor(side){
+            const door = loadingScreen.cloneNode(true);
+            door.classList.remove("complete","closing","gone");
+            door.classList.add("door",side);
+
+            // Keep the root loading-screen styling, but remove duplicate child IDs.
+            door.querySelectorAll("[id]").forEach(node => node.removeAttribute("id"));
+            door.querySelectorAll(".scan").forEach(node => node.remove());
+
+            const edge = document.createElement("div");
+            edge.className = "door-edge";
+            door.appendChild(edge);
+            door.style.setProperty("--split",split + "px");
+            document.body.appendChild(door);
+            return door;
+        }
+
+        const leftDoor = makeDoor("door-l");
+        const rightDoor = makeDoor("door-r");
+        doors = [leftDoor,rightDoor];
+
+        // Hide the original; the two clipped copies now cover the dashboard.
+        loadingScreen.classList.add("gone");
+        void leftDoor.offsetWidth; // Commit the starting positions before sliding.
+        leftDoor.style.transform = "translateX(" + (-split - 40) + "px)";
+        rightDoor.style.transform = "translateX(" + (viewportWidth - split + 40) + "px)";
+
+        doorTimer = window.setTimeout(clearDoors,1700);
     }
 
     // Expose the same hooks provided by the supplied standalone design.
