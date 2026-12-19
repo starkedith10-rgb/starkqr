@@ -1565,7 +1565,12 @@ async function initializeDashboard(user){
         console.error("QR error:",error);
     }
 
-    await switchDashboard("w2r");
+    // Default every user to W2R. SAVYA is routed to R2W regardless of letter case.
+    const initialDashboard = String(user || "").trim().toUpperCase() === "SAVYA"
+        ? "r2w"
+        : "w2r";
+
+    await switchDashboard(initialDashboard);
 
     dashboardRefreshTimer = setInterval(function(){
         loadDashboard();
