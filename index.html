@@ -44,6 +44,8 @@ body{overflow-x:hidden;}
 .simple-status-list li.working i{animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .simple-loading-title{margin-top:0;font-size:clamp(16px,2vw,25px);font-weight:500;letter-spacing:2px;color:#c7f5ff}
+.simple-loading-title.welcome{color:#fff;letter-spacing:5px;font-weight:600;text-shadow:0 0 16px rgba(0,200,255,.9),0 0 36px rgba(0,140,255,.6);animation:welcomeIn .7s ease both}
+@keyframes welcomeIn{from{opacity:0;transform:translateY(8px) scale(.97);letter-spacing:12px}to{opacity:1;transform:none;letter-spacing:5px}}
 .simple-progress-track{position:relative;width:min(520px,65vw);height:12px;margin:18px auto 0;padding:2px;border:1px solid rgba(0,195,255,.5);background:#06172a;overflow:hidden}
 .simple-progress-bar{width:0;height:100%;background:linear-gradient(90deg,#087dff,#00d9ff,#c7fbff);box-shadow:0 0 14px #00d9ff;transition:width .12s linear}
 .simple-progress-track:after{content:"";position:absolute;inset:2px;pointer-events:none;background:linear-gradient(90deg,transparent calc(100% - 3px),#06172a calc(100% - 3px));background-size:calc(100% / 30) 100%}
@@ -1428,7 +1430,15 @@ function startJarvisDashboardMonitor(operator) {
         else logo.addEventListener("load",prepareLogoGlint,{once:true});
     }
 
-    const MESSAGES = [
+    // SAVYA gets a personalized loading sequence; every other operator keeps the existing messages.
+    const isSavya = String(user || "").trim().toUpperCase() === "SAVYA";
+    const MESSAGES = isSavya ? [
+        [0,"INITIALIZING SYSTEM..."],
+        [25,"VERIFYING OPERATOR SESSION..."],
+        [50,"CONNECTING SECURE DATA..."],
+        [75,"CALIBRATING ANALYTICS..."],
+        [100,"WELCOME SAVYA MANSURI"]
+    ] : [
         [0,"INITIALIZING SYSTEM..."],
         [17,"VERIFYING OPERATOR SESSION..."],
         [34,"CONNECTING SECURE DATA..."],
@@ -1448,6 +1458,7 @@ function startJarvisDashboardMonitor(operator) {
             if(percent >= stage[0]) message = stage[1];
         }
         loadingMessage.textContent = message;
+        loadingMessage.classList.toggle("welcome", isSavya && percent >= 100);
 
         statusRows.forEach((row,index)=>{
             const done = value >= (index+1)/statusRows.length - 0.000001;
