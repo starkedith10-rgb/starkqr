@@ -1247,7 +1247,7 @@ function startJarvisDashboardMonitor(operator) {
    LOGIN + LOADING
 ========================================================= */
 
-(function(){
+(async function(){
 
     const user = sessionStorage.getItem("wms_user");
 
@@ -1258,7 +1258,6 @@ function startJarvisDashboardMonitor(operator) {
 
     startJarvisDashboardMonitor(user);
 
-    let percent = 0;
     const loadingQR = document.getElementById("loadingQR");
     if (loadingQR && typeof QRCode !== "undefined" && !loadingQR.hasChildNodes()) {
         new QRCode(loadingQR, {text:"STARK SOLUTIONS | W2R | R2W | SRN",width:120,height:120,colorDark:"#031326",colorLight:"#effaff",correctLevel:QRCode.CorrectLevel.H});
@@ -1267,37 +1266,48 @@ function startJarvisDashboardMonitor(operator) {
     const loadingBar = document.getElementById("loadingBar");
     const loadingPercent = document.getElementById("loadingPercent");
     const loadingMessage = document.getElementById("loadingMessage");
+    const loadingScreen = document.getElementById("loadingScreen");
+    const dashboard = document.getElementById("dashboard");
     const stages = [
         {at:0,message:"VERIFYING OPERATOR SESSION..."},
-        {at:28,message:"PREPARING CONTROL CENTER..."},
-        {at:58,message:"INITIALIZING W2R / R2W / SRN..."},
-        {at:84,message:"LAUNCHING DASHBOARD..."}
+        {at:25,message:"PREPARING CONTROL CENTER..."},
+        {at:55,message:"CONNECTING TO LIVE DASHBOARD DATA..."},
+        {at:82,message:"FINALIZING W2R / R2W / SRN..."}
     ];
 
-    const loadingTimer = setInterval(function(){
-        percent = Math.min(100,percent + 1);
+    // Progress is intentionally capped until the first dashboard data request finishes.
+    let percent = 0;
+    const progressTimer = setInterval(function(){
+        if(percent < 90) percent = Math.min(90, percent + 1);
         loadingBar.style.width = percent + "%";
         loadingPercent.innerText = percent + "%";
-
         const stage = stages.slice().reverse().find(item => percent >= item.at);
         if(stage) loadingMessage.innerText = stage.message;
+    }, 45);
 
-        if(percent >= 100){
-            clearInterval(loadingTimer);
-            document.getElementById("loadStep3").innerText = "✓ Complete";
-            document.getElementById("loadStep4").innerText = "✓ Complete";
-            document.getElementById("loadStep5").innerText = "✓ Complete";
-            document.getElementById("loadStep6").innerText = "✓ Complete";
-            document.getElementById("loadStep4").className = "complete";
-            document.getElementById("loadStep5").className = "complete";
-            document.getElementById("loadStep6").className = "complete";
-            setTimeout(function(){
-                document.getElementById("loadingScreen").style.display = "none";
-                document.getElementById("dashboard").style.display = "block";
-                initializeDashboard(user);
-            },350);
-        }
-    },30);
+    try {
+        await initializeDashboard(user);
+    } catch(error) {
+        console.error("Dashboard startup error:", error);
+    } finally {
+        clearInterval(progressTimer);
+        loadingBar.style.width = "100%";
+        loadingPercent.innerText = "100%";
+        loadingMessage.innerText = "SYSTEMS ONLINE";
+        ["loadStep3","loadStep4","loadStep5","loadStep6"].forEach(function(id){
+            const step = document.getElementById(id);
+            if(step){
+                step.innerText = "✓ Complete";
+                step.className = "complete";
+            }
+        });
+
+        // Keep the branded screen visible briefly after the first data load settles.
+        setTimeout(function(){
+            loadingScreen.style.display = "none";
+            dashboard.style.display = "block";
+        }, 450);
+    }
 
 })();
 
@@ -1306,7 +1316,7 @@ function startJarvisDashboardMonitor(operator) {
    INITIALIZE
 ========================================================= */
 
-function initializeDashboard(user){
+async function initializeDashboard(user){
 
     document.getElementById("userBox").innerHTML =
         `<i class="fa fa-user"></i> ${escapeHTML(user)}`;
@@ -1324,7 +1334,7 @@ function initializeDashboard(user){
         console.error("QR error:",error);
     }
 
-    switchDashboard("w2r");
+    await switchDashboard("w2r");
 
     dashboardRefreshTimer = setInterval(function(){
         loadDashboard();
