@@ -739,6 +739,124 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
 @media(max-width:650px){.simple-loader-card{padding:12vh 5vw 5vh}.loading-brand-logo{width:94vw;margin-top:5vh;max-height:25vh}.simple-progress-track{width:82vw}.simple-footer{letter-spacing:3px}}
 @media(prefers-reduced-motion:reduce){#loadingScreen *{animation:none!important;transition:none!important}}
 
+
+/* FINAL APPROVED LOADING SCREEN LAYOUT — matches reference image 2 */
+#loadingScreen:after{
+  bottom:18%;
+  height:1px;
+  opacity:.9;
+}
+.simple-loader-card{
+  justify-content:flex-start !important;
+  padding:22vh 4vw 18vh !important;
+  min-height:100vh;
+  height:100%;
+  gap:0;
+}
+.logo-wrap{
+  margin:0 auto 4.5vh !important;
+  width:min(52vw,960px);
+}
+.loading-brand-logo{
+  width:100% !important;
+  max-width:960px !important;
+  max-height:20vh !important;
+  height:auto !important;
+  object-fit:contain;
+  filter:drop-shadow(0 0 18px rgba(0,190,255,.55)) !important;
+}
+.simple-loading-title{
+  margin:0 !important;
+  font-size:clamp(17px,1.55vw,24px) !important;
+  line-height:1.25;
+  font-weight:700 !important;
+  letter-spacing:1.5px !important;
+  text-shadow:0 0 12px rgba(0,175,255,.25);
+}
+.simple-progress-track{
+  width:min(510px,58vw) !important;
+  height:9px !important;
+  margin:16px auto 0 !important;
+  padding:1px !important;
+  border-color:rgba(0,190,255,.6) !important;
+  background:#06182b !important;
+}
+.simple-progress-bar{
+  background:linear-gradient(90deg,#087dff,#00d9ff,#d7ffff) !important;
+  box-shadow:0 0 12px rgba(0,210,255,.8);
+}
+.simple-progress-track:after{
+  inset:1px !important;
+  background:repeating-linear-gradient(90deg,transparent 0,transparent calc(3.33% - 3px),rgba(2,16,31,.95) calc(3.33% - 3px),rgba(2,16,31,.95) 3.33%) !important;
+}
+.simple-progress-percent{
+  margin-top:7px !important;
+  font-size:11px !important;
+  color:#bdeeff !important;
+}
+.simple-status-list{
+  display:grid !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  list-style:none !important;
+  width:min(510px,78vw) !important;
+  margin:20px auto 0 !important;
+  padding:0 !important;
+  border:0 !important;
+  grid-template-columns:1fr !important;
+  gap:5px !important;
+  text-align:left !important;
+}
+.simple-status-list li{
+  display:flex !important;
+  align-items:center !important;
+  gap:9px !important;
+  padding:0 !important;
+  min-height:15px;
+  font-size:clamp(9px,1vw,11px) !important;
+  line-height:1.25;
+  letter-spacing:1px !important;
+  color:#00c9f4 !important;
+}
+.simple-status-list li.done{color:#00d5ff !important}
+.simple-status-list li.working{color:#bfeeff !important}
+.simple-status-list li i{
+  width:13px !important;
+  color:#00d5ff !important;
+}
+.simple-status-list li span{
+  flex:1 !important;
+  color:inherit !important;
+}
+.simple-status-list li b{
+  min-width:74px;
+  text-align:right;
+  color:#00c9f4 !important;
+  font-size:10px !important;
+  font-weight:700 !important;
+  letter-spacing:.5px !important;
+}
+.simple-footer{
+  margin-top:3.2vh !important;
+  padding:0 !important;
+  font-size:clamp(9px,.9vw,12px) !important;
+  letter-spacing:clamp(3px,.65vw,7px) !important;
+  text-shadow:0 0 12px rgba(0,157,255,.3);
+}
+@media(max-width:650px){
+  .simple-loader-card{padding:20vh 5vw 18vh !important}
+  .logo-wrap{width:90vw;margin-bottom:4vh !important}
+  .loading-brand-logo{max-width:90vw !important;max-height:17vh !important}
+  .simple-progress-track{width:82vw !important}
+  .simple-status-list{width:82vw !important;margin-top:16px !important}
+  .simple-status-list li{font-size:9px !important;letter-spacing:.5px !important}
+  .simple-status-list li b{font-size:9px !important;min-width:65px}
+  .simple-footer{margin-top:2.5vh !important;letter-spacing:2px !important}
+}
+@media(prefers-reduced-motion:reduce){
+  #loadingScreen *{animation:none!important;transition:none!important}
+}
+
 </style>
 
 <!-- STARK SOLUTIONS: basic source-view deterrent (not a security boundary) -->
