@@ -37,6 +37,12 @@ body{overflow-x:hidden;}
 .simple-loader-card{position:relative;z-index:2;width:100%;min-height:100vh;padding:5vh 4vw;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 .logo-wrap{position:relative;display:block;width:fit-content;margin:0 auto 5vh;line-height:0}
 .loading-brand-logo{display:block;width:auto;height:auto;max-width:min(90vw,1120px);max-height:clamp(90px,20vh,220px);filter:drop-shadow(0 0 14px rgba(0,174,255,.42))}
+.glint{position:absolute;inset:0;pointer-events:none;visibility:hidden;background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.95) 50%,transparent 58%) no-repeat;background-size:250% 100%;background-position:100% 0;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-size:100% 100%;mask-size:100% 100%;animation:glint 3.4s ease-in-out infinite}
+.glint.ready{visibility:visible}
+@keyframes glint{0%{background-position:100% 0}45%,100%{background-position:0% 0}}
+.simple-status-list i{display:inline-block;width:14px;text-align:center;font-style:normal}
+.simple-status-list li.working i{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 .simple-loading-title{margin-top:0;font-size:clamp(16px,2vw,25px);font-weight:500;letter-spacing:2px;color:#c7f5ff}
 .simple-progress-track{position:relative;width:min(520px,65vw);height:12px;margin:18px auto 0;padding:2px;border:1px solid rgba(0,195,255,.5);background:#06172a;overflow:hidden}
 .simple-progress-bar{width:0;height:100%;background:linear-gradient(90deg,#087dff,#00d9ff,#c7fbff);box-shadow:0 0 14px #00d9ff;transition:width .12s linear}
@@ -761,6 +767,7 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
   <div class="simple-loader-card">
     <div class="logo-wrap">
       <img id="logo" src="assets/stark-solutions-no-blue.png" alt="STARK SOLUTIONS" class="loading-brand-logo">
+      <div class="glint" id="glint" aria-hidden="true"></div>
     </div>
     <div class="simple-loading-title" id="loadingMessage">INITIALIZING SYSTEM...</div>
     <div class="simple-progress-track"><div id="loadingBar" class="simple-progress-bar"></div></div>
@@ -1241,59 +1248,114 @@ function startJarvisDashboardMonitor(operator) {
 
     startJarvisDashboardMonitor(user);
 
-    const loadingQR = document.getElementById("loadingQR");
-    if (loadingQR && typeof QRCode !== "undefined" && !loadingQR.hasChildNodes()) {
-        new QRCode(loadingQR, {text:"STARK SOLUTIONS | W2R | R2W | SRN",width:120,height:120,colorDark:"#031326",colorLight:"#effaff",correctLevel:QRCode.CorrectLevel.H});
-    }
-
     const loadingBar = document.getElementById("loadingBar");
     const loadingPercent = document.getElementById("loadingPercent");
     const loadingMessage = document.getElementById("loadingMessage");
     const loadingScreen = document.getElementById("loadingScreen");
     const dashboard = document.getElementById("dashboard");
-    const stages = [
-        {at:0,message:"VERIFYING OPERATOR SESSION..."},
-        {at:25,message:"PREPARING CONTROL CENTER..."},
-        {at:55,message:"CONNECTING TO LIVE DASHBOARD DATA..."},
-        {at:82,message:"FINALIZING CONTROL CENTER..." }
+    const logo = document.getElementById("logo");
+    const glint = document.getElementById("glint");
+    const statusList = document.getElementById("statusList");
+
+    // Full supplied-design checklist, driven by the real dashboard startup.
+    const ITEMS = [
+        "Verifying Operator Session",
+        "Connecting Secure Data",
+        "Loading W2R Systems",
+        "Loading R2W Systems",
+        "Loading SRN Systems",
+        "Calibrating Analytics"
+    ];
+    const ICON = {done:"✓",working:"◌",pending:"◷"};
+    const TEXT = {done:"Complete",working:"In Progress...",pending:"Pending..."};
+
+    statusList.innerHTML = ITEMS.map(name =>
+        '<li class="pending" data-s="pending"><i>'+ICON.pending+'</i><span>'+name+'</span><b>'+TEXT.pending+'</b></li>'
+    ).join("");
+    const statusRows = Array.from(statusList.children);
+
+    // The glint uses the same logo as its mask so the light only crosses the logo.
+    function prepareLogoGlint(){
+        if(!logo || !glint || !logo.naturalWidth) return;
+        const imageUrl = 'url("' + (logo.currentSrc || logo.src) + '")';
+        glint.style.webkitMaskImage = imageUrl;
+        glint.style.maskImage = imageUrl;
+        glint.classList.add("ready");
+    }
+    if(logo){
+        if(logo.complete) prepareLogoGlint();
+        else logo.addEventListener("load",prepareLogoGlint,{once:true});
+    }
+
+    const MESSAGES = [
+        [0,"INITIALIZING SYSTEM..."],
+        [17,"VERIFYING OPERATOR SESSION..."],
+        [34,"CONNECTING SECURE DATA..."],
+        [55,"LOADING W2R / R2W / SRN SYSTEMS..."],
+        [82,"CALIBRATING ANALYTICS..."],
+        [100,"SYSTEMS ONLINE"]
     ];
 
-    // Progress is intentionally capped until the first dashboard data request finishes.
-    let percent = 0;
-    const progressTimer = setInterval(function(){
-        if(percent < 90) percent = Math.min(90, percent + 1);
+    function setProgress(progress){
+        const value = Math.max(0,Math.min(1,Number(progress)||0));
+        const percent = Math.floor(value*100);
         loadingBar.style.width = percent + "%";
-        loadingPercent.innerText = percent + "%";
-        const stage = stages.slice().reverse().find(item => percent >= item.at);
-        if(stage) loadingMessage.innerText = stage.message;
-    }, 45);
+        loadingPercent.textContent = percent + "%";
 
-    try {
-        await initializeDashboard(user);
-    } catch(error) {
-        console.error("Dashboard startup error:", error);
-    } finally {
-        clearInterval(progressTimer);
-        loadingBar.style.width = "100%";
-        loadingPercent.innerText = "100%";
-        loadingMessage.innerText = "SYSTEMS ONLINE";
-        const w2rStep = document.getElementById("loadStep3");
-        if(w2rStep){
-            w2rStep.innerText = "✓ W2R dashboard loaded";
-            w2rStep.className = "complete";
+        let message = MESSAGES[0][1];
+        for(const stage of MESSAGES){
+            if(percent >= stage[0]) message = stage[1];
         }
-        const r2wStep = document.getElementById("loadStep4");
-        const srnStep = document.getElementById("loadStep5");
-        const analyticsStep = document.getElementById("loadStep6");
-        if(r2wStep){ r2wStep.innerText = "Ready when selected"; r2wStep.className = "pending"; }
-        if(srnStep){ srnStep.innerText = "Ready when selected"; srnStep.className = "pending"; }
-        if(analyticsStep){ analyticsStep.innerText = "Dashboard ready"; analyticsStep.className = "complete"; }
+        loadingMessage.textContent = message;
 
-        // Keep the branded screen visible briefly after the first data load settles.
-        setTimeout(function(){
+        statusRows.forEach((row,index)=>{
+            const done = value >= (index+1)/statusRows.length - 0.000001;
+            const working = !done && value >= index/statusRows.length;
+            const state = done ? "done" : working ? "working" : "pending";
+            if(row.dataset.s !== state){
+                row.dataset.s = state;
+                row.className = state;
+                row.querySelector("i").textContent = ICON[state];
+                row.querySelector("b").textContent = TEXT[state];
+            }
+        });
+    }
+
+    function finishLoading(){
+        loadingScreen.classList.add("closing");
+        window.setTimeout(()=>{
+            loadingScreen.classList.add("gone");
             loadingScreen.style.display = "none";
             dashboard.style.display = "block";
-        }, 450);
+        },950);
+    }
+
+    // Expose the same hooks provided by the supplied standalone design.
+    window.setProgress = setProgress;
+    window.finishLoading = finishLoading;
+
+    // Progress animates while the real W2R dashboard request is running.
+    // It is capped at 90% until initializeDashboard() has actually completed.
+    let percent = 0;
+    setProgress(0);
+    const progressTimer = window.setInterval(()=>{
+        if(percent < 90){
+            percent = Math.min(90,percent + 1);
+            setProgress(percent/100);
+        }
+    },45);
+
+    try{
+        await initializeDashboard(user);
+    }catch(error){
+        console.error("Dashboard startup error:",error);
+    }finally{
+        window.clearInterval(progressTimer);
+        setProgress(1);
+        loadingScreen.classList.add("complete");
+
+        // Briefly show the completed logo/progress flash, then close like a shutter.
+        window.setTimeout(finishLoading,900);
     }
 
 })();
