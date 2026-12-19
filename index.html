@@ -1459,11 +1459,13 @@ function startJarvisDashboardMonitor(operator) {
     }
 
     function finishLoading(){
+        // Show the real dashboard underneath before the loading-screen shutter closes.
+        // This lets the shutter reveal the dashboard instead of an empty background.
+        dashboard.style.display = "block";
         loadingScreen.classList.add("closing");
         window.setTimeout(()=>{
             loadingScreen.classList.add("gone");
             loadingScreen.style.display = "none";
-            dashboard.style.display = "block";
         },950);
     }
 
