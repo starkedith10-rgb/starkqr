@@ -902,6 +902,9 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
 #loadingScreen .logo-wrap.assembling .loading-brand-logo{visibility:hidden}
 
 /* LOADING POLISH: light beam through the doors, dashboard settling in, scan line, operator badge, error state */
+.door-beam{position:fixed;top:0;bottom:0;width:36px;margin-left:-18px;z-index:1000001;pointer-events:none;opacity:0;background:linear-gradient(90deg,transparent,rgba(170,240,255,.95) 50%,transparent);box-shadow:0 0 40px 14px rgba(0,190,255,.55);animation:beam 1.25s cubic-bezier(.4,0,.2,1) .2s forwards}
+@keyframes beam{0%{opacity:0;transform:scaleX(.15)}14%{opacity:1;transform:scaleX(1)}100%{opacity:0;transform:scaleX(26)}}
+.scanline{position:absolute;top:-12%;bottom:-12%;width:3px;margin-left:-1px;pointer-events:none;opacity:0;transform:skewX(-7deg);background:linear-gradient(180deg,transparent,#aef3ff 20%,#fff 50%,#aef3ff 80%,transparent);box-shadow:0 0 14px 4px rgba(0,210,255,.8)}
 
 /* The fixed top bar and sidebar are only faded (never transformed) so they stay pinned to the viewport. */
 #dashboard.enter .main{animation:dashEnter 1.5s cubic-bezier(.2,.7,.2,1) both}
@@ -944,6 +947,9 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
 #loadingScreen.error .simple-loader-card{padding-top:12vh !important;padding-bottom:6vh !important;overflow:auto !important}
 @keyframes errPulse{50%{opacity:.6}}
 @keyframes shake{20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+.door-edge{position:absolute;top:0;bottom:0;width:30px;pointer-events:none;z-index:5}
+.door-l .door-edge{left:calc(var(--split) - 30px);background:linear-gradient(90deg,transparent,rgba(0,200,255,.45));border-right:2px solid #8aeaff}
+.door-r .door-edge{left:var(--split);background:linear-gradient(270deg,transparent,rgba(0,200,255,.45));border-left:2px solid #8aeaff}
 </style>
 
 <!-- STARK SOLUTIONS: basic source-view deterrent (not a security boundary) -->
@@ -1516,6 +1522,18 @@ function startJarvisDashboardMonitor(operator) {
                 {transform:IDENT,opacity:1,filter:"blur(0px) brightness(1) drop-shadow(0 0 0 transparent)"}
             ],{duration:DUR,delay:START + i*STEP,easing:"cubic-bezier(.2,.8,.2,1)",fill:"both"}));
         }
+        // scan line that sweeps across the logo, passing each letter as it lands
+        const sl = document.createElement("div");
+        sl.className = "scanline";
+        layer.appendChild(sl);
+        const total = START + (n-1)*STEP + DUR, landAt = DUR*0.72;
+        const kf = [{offset:0,left:"0%",opacity:0}];
+        for(let i = 0; i < n; i++){
+            const x = i < CUTS.length ? CUTS[i][0]/IW*100 : 100;
+            kf.push({offset:Math.min(0.995,(START + i*STEP + landAt)/total),left:x + "%",opacity:1});
+        }
+        kf.push({offset:1,left:"100%",opacity:0});
+        anims.push(sl.animate(kf,{duration:total,easing:"linear",fill:"both"}));
         wrap.appendChild(layer);
         timer = window.setTimeout(stop,START + (n-1)*STEP + DUR + 80);
     }
@@ -1696,6 +1714,9 @@ function startJarvisDashboardMonitor(operator) {
             door.querySelectorAll("[id]").forEach(node => node.removeAttribute("id"));
             door.querySelectorAll(".scan,.error-actions").forEach(node => node.remove());
 
+            const edge = document.createElement("div");
+            edge.className = "door-edge";
+            door.appendChild(edge);
             door.style.setProperty("--split",split + "px");
             document.body.appendChild(door);
             return door;
@@ -1703,8 +1724,12 @@ function startJarvisDashboardMonitor(operator) {
 
         const leftDoor = makeDoor("door-l");
         const rightDoor = makeDoor("door-r");
-        // Keep the existing split-door transition without the vertical light beam.
-        doors = [leftDoor,rightDoor];
+        // Light beam shining through the gap, and the dashboard settling in behind the doors.
+        const beam = document.createElement("div");
+        beam.className = "door-beam";
+        beam.style.left = split + "px";
+        document.body.appendChild(beam);
+        doors = [leftDoor,rightDoor,beam];
         dashboard.classList.remove("enter");
         void dashboard.offsetWidth;
         dashboard.classList.add("enter");
