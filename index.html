@@ -1450,6 +1450,20 @@ function startJarvisDashboardMonitor(operator) {
         layer = document.createElement("div");
         layer.className = "letters";
         layer.setAttribute("aria-hidden","true");
+
+        // Size the letters to the logo image itself (not the wrapper, which also contains the
+        // image's margins), including the letterboxing from object-fit: contain.
+        const bw = logoImg.offsetWidth, bh = logoImg.offsetHeight;
+        if(bw > 0){
+            let dw = bw, dh = bw / (IW/IH);
+            if(bh > 0 && dh > bh){ dh = bh; dw = bh * (IW/IH); }
+            const boxH = bh > 0 ? bh : dh;
+            layer.style.inset = "auto";
+            layer.style.left = (logoImg.offsetLeft + (bw - dw)/2) + "px";
+            layer.style.top = (logoImg.offsetTop + (boxH - dh)/2) + "px";
+            layer.style.width = dw + "px";
+            layer.style.height = dh + "px";
+        }
         const n = CUTS.length + 1, vh = window.innerHeight;
         const IDENT = "translate(0px,0px) rotate(0deg) scale(1)";
         for(let i = 0; i < n; i++){
@@ -1472,7 +1486,9 @@ function startJarvisDashboardMonitor(operator) {
         timer = window.setTimeout(stop,START + (n-1)*STEP + DUR + 80);
     }
 
-    start();
+    // Wait until the logo has its real size so the letters line up with it exactly.
+    if(logoImg.complete && logoImg.naturalWidth) start();
+    else logoImg.addEventListener("load",start,{once:true});
 })();
 
 
