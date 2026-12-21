@@ -891,6 +891,26 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
   animation:none !important;
 }
 
+
+/* FINAL CHECKLIST STATE COLORS — override older global cyan rules */
+#loadingScreen .simple-status-list li.pending,
+#loadingScreen .simple-status-list li.pending span,
+#loadingScreen .simple-status-list li.pending b,
+#loadingScreen .simple-status-list li.pending i{
+  color:#607d96 !important; /* pending: dim grey-blue */
+}
+#loadingScreen .simple-status-list li.working,
+#loadingScreen .simple-status-list li.working span,
+#loadingScreen .simple-status-list li.working b,
+#loadingScreen .simple-status-list li.working i{
+  color:#c9efff !important; /* in progress: light ice blue */
+}
+#loadingScreen .simple-status-list li.done,
+#loadingScreen .simple-status-list li.done span,
+#loadingScreen .simple-status-list li.done b,
+#loadingScreen .simple-status-list li.done i{
+  color:#00d5ff !important; /* complete: bright cyan */
+}
 </style>
 
 <!-- STARK SOLUTIONS: basic source-view deterrent (not a security boundary) -->
