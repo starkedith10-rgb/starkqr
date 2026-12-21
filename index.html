@@ -44,8 +44,13 @@ body{overflow-x:hidden;}
 .simple-status-list li.working i{animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .simple-loading-title{margin-top:0;font-size:clamp(16px,2vw,25px);font-weight:500;letter-spacing:2px;color:#c7f5ff}
-.simple-loading-title.welcome{color:#fff;letter-spacing:5px;font-weight:600;text-shadow:0 0 16px rgba(0,200,255,.9),0 0 36px rgba(0,140,255,.6);animation:welcomeIn .7s ease both}
-@keyframes welcomeIn{from{opacity:0;transform:translateY(8px) scale(.97);letter-spacing:12px}to{opacity:1;transform:none;letter-spacing:5px}}
+.simple-loading-title.welcome{display:flex;flex-direction:column;align-items:center;gap:8px;letter-spacing:normal;animation:welcomeIn .8s ease both}
+@keyframes welcomeIn{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+.w-small{display:flex;align-items:center;gap:14px;font-size:clamp(10px,1.3vw,14px);font-weight:600;letter-spacing:.45em;color:#8edcff;text-shadow:0 0 12px rgba(0,190,255,.7)}
+.w-small i{display:block;width:clamp(26px,8vw,90px);height:1px;background:linear-gradient(90deg,transparent,#69dfff);box-shadow:0 0 8px #00bfff}
+.w-small i:last-child{background:linear-gradient(270deg,transparent,#69dfff)}
+.w-name{font-size:clamp(26px,5.2vw,58px);font-weight:800;font-style:italic;letter-spacing:.14em;line-height:1.1;padding-right:.14em;background-image:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.95) 50%,transparent 58%),linear-gradient(180deg,#fff 0%,#cfd8e0 45%,#8d98a3 55%,#e8eef3 100%);background-size:250% 100%,100% 100%;background-repeat:no-repeat,no-repeat;background-position:100% 0,0 0;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 14px rgba(0,190,255,.55));animation:nameGlint 2.6s ease-in-out .6s infinite}
+@keyframes nameGlint{0%{background-position:100% 0,0 0}50%,100%{background-position:0% 0,0 0}}
 .simple-progress-track{position:relative;width:min(520px,65vw);height:12px;margin:18px auto 0;padding:2px;border:1px solid rgba(0,195,255,.5);background:#06172a;overflow:hidden}
 .simple-progress-bar{width:0;height:100%;background:linear-gradient(90deg,#087dff,#00d9ff,#c7fbff);box-shadow:0 0 14px #00d9ff;transition:width .12s linear}
 .simple-progress-track:after{content:"";position:absolute;inset:2px;pointer-events:none;background:linear-gradient(90deg,transparent calc(100% - 3px),#06172a calc(100% - 3px));background-size:calc(100% / 30) 100%}
@@ -1447,6 +1452,24 @@ function startJarvisDashboardMonitor(operator) {
         [100,"SYSTEMS ONLINE"]
     ];
 
+    const WELCOME_NAME = "SAVYA MANSURI";
+
+    function greeting(){
+        const hour = new Date().getHours();
+        return hour < 12 ? "GOOD MORNING" : hour < 17 ? "GOOD AFTERNOON" : "GOOD EVENING";
+    }
+
+    function showWelcome(){
+        loadingMessage.classList.add("welcome");
+        loadingMessage.innerHTML =
+            '<span class="w-small"><i></i>' + greeting() + ' &bull; WELCOME<i></i></span>' +
+            '<span class="w-name">' + WELCOME_NAME + '</span>';
+    }
+
+    // Start with the normal message; the personalized greeting appears only at completion for SAVYA.
+    loadingMessage.classList.remove("welcome");
+    loadingMessage.textContent = "INITIALIZING SYSTEM...";
+
     function setProgress(progress){
         const value = Math.max(0,Math.min(1,Number(progress)||0));
         const percent = Math.floor(value*100);
@@ -1457,8 +1480,12 @@ function startJarvisDashboardMonitor(operator) {
         for(const stage of MESSAGES){
             if(percent >= stage[0]) message = stage[1];
         }
-        loadingMessage.textContent = message;
-        loadingMessage.classList.toggle("welcome", isSavya && percent >= 100);
+        if(isSavya && percent >= 100){
+            showWelcome();
+        }else{
+            loadingMessage.classList.remove("welcome");
+            loadingMessage.textContent = message;
+        }
 
         statusRows.forEach((row,index)=>{
             const done = value >= (index+1)/statusRows.length - 0.000001;
