@@ -56,10 +56,14 @@ body{overflow-x:hidden;}
 .simple-progress-track:after{content:"";position:absolute;inset:2px;pointer-events:none;background:linear-gradient(90deg,transparent calc(100% - 3px),#06172a calc(100% - 3px));background-size:calc(100% / 30) 100%}
 .simple-progress-percent{margin-top:8px;font-size:12px;font-weight:800;color:#8edcff}
 .simple-status-list{list-style:none;width:min(520px,82vw);margin:16px auto 0;padding:0;display:grid;gap:5px;text-align:left}
+/* pending: dim grey-blue */
 .simple-status-list li{display:flex;align-items:center;gap:10px;font-size:clamp(10px,1.2vw,12px);font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#5f7f99;transition:color .3s}
 .simple-status-list i{display:inline-block;width:14px;text-align:center;font-style:normal}
 .simple-status-list span{flex:1}.simple-status-list b{font-weight:700;letter-spacing:1px}
-.simple-status-list li.working{color:#bfeeff}.simple-status-list li.done{color:#00d5ff}
+/* in progress: light ice blue */
+.simple-status-list li.working{color:#bfeeff}
+/* complete: bright cyan */
+.simple-status-list li.done{color:#00d5ff}
 .simple-footer{position:relative;z-index:3;margin-top:3vh;font-size:clamp(9px,1vw,13px);font-weight:800;letter-spacing:clamp(3px,.8vw,8px);color:#c5e7ff}
 .simple-footer span{color:#00caff}
 #loadingScreen.complete .simple-progress-bar{animation:barflash .45s ease 2}
