@@ -343,7 +343,7 @@ async function sendPrint(data) {
   if (operator !== "SAVYA" || window.__starkSavyaTelegramPoller) return;
   window.__starkSavyaTelegramPoller = true;
 
-  const css = \`
+  const css = `
   .pt{position:fixed;top:40px;right:12px;width:min(520px,calc(100vw - 24px));height:200px;z-index:2147483000;font-family:system-ui,sans-serif;animation:pt-in .7s cubic-bezier(.2,1.4,.4,1)}
   .pt.out{animation:pt-out .35s ease-in forwards}
   .pt canvas{position:absolute;inset:-30px;width:calc(100% + 60px);height:calc(100% + 60px);pointer-events:none}
@@ -358,7 +358,7 @@ async function sendPrint(data) {
   @keyframes pt-in{from{transform:scale(.1) rotate(-25deg);opacity:0;filter:brightness(3)}to{transform:scale(1);opacity:1;filter:brightness(1)}}
   @keyframes pt-out{to{transform:scale(.1) rotate(25deg);opacity:0;filter:brightness(3)}}
   @media(max-width:520px){.pt{height:170px;top:30px}.pt-card{inset:35px 18px;gap:10px;padding:0 32px 0 13px}.pt-icon{width:43px;height:43px}.pt-icon img{width:32px;height:32px}.pt-close{right:11px;top:10px}}
-  @media(prefers-reduced-motion:reduce){.pt,.pt.out{animation-duration:.01s}} \`;
+  @media(prefers-reduced-motion:reduce){.pt,.pt.out{animation-duration:.01s}} `;
   if (!document.getElementById("stark-portal-style")) {
     const style=document.createElement("style"); style.id="stark-portal-style"; style.textContent=css; document.head.appendChild(style);
   }
