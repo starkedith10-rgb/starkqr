@@ -950,6 +950,22 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
 .door-edge{position:absolute;top:0;bottom:0;width:30px;pointer-events:none;z-index:5}
 .door-l .door-edge{left:calc(var(--split) - 30px);background:linear-gradient(90deg,transparent,rgba(0,200,255,.45));border-right:2px solid #8aeaff}
 .door-r .door-edge{left:var(--split);background:linear-gradient(270deg,transparent,rgba(0,200,255,.45));border-left:2px solid #8aeaff}
+
+/* Workplace reminder beneath the loading-screen footer */
+.workplace-quote{
+  position:relative;z-index:3;
+  width:min(760px,88vw);
+  margin:clamp(72px,10vh,118px) auto 0;
+  color:#b9d9ee;
+  font-size:clamp(9px,1vw,12px);
+  font-weight:700;
+  letter-spacing:clamp(1px,.22vw,2.2px);
+  line-height:1.7;
+  text-align:center;
+  text-transform:uppercase;
+  text-shadow:0 0 12px rgba(0,157,255,.3);
+}
+@media(max-width:650px){.workplace-quote{width:90vw;margin-top:7vh;font-size:9px;letter-spacing:.8px}}
 </style>
 
 <!-- STARK SOLUTIONS: basic source-view deterrent (not a security boundary) -->
@@ -987,6 +1003,7 @@ tbody tr:hover{background:rgba(42,139,211,.09);}
     <div class="simple-progress-percent" id="loadingPercent">0%</div>
     <ul class="simple-status-list" id="statusList" aria-label="System startup status"></ul>
     <div class="simple-footer">STARK SOLUTIONS <span>&bull;</span> SYSTEMS ONLINE</div>
+    <div class="workplace-quote">YOUR WORKPLACE IS WHERE YOU WORK, NOT WHERE YOU SHOULD SEEK A FAMILY.</div>
     <div class="error-actions">
       <button class="retry-btn" id="retryBtn" type="button">Retry</button>
       <button class="continue-btn" id="continueBtn" type="button">Continue anyway</button>
