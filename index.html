@@ -1601,59 +1601,88 @@ function startJarvisDashboardMonitor(operator) {
     startJarvisDashboardMonitor(user);
 
 
-/* Telegram-to-SAVYA private floating notifications. Each tab keeps its own cursor. */
+/* STARK SOLUTIONS - SAVYA MAGICAL PORTAL TELEGRAM NOTIFICATION */
 (function () {
   const operator = String(sessionStorage.getItem("wms_user") || "").trim().toUpperCase();
-  if (operator !== "SAVYA") return;
-  const endpoint = "https://starkqr-oq7x.onrender.com/api/messages/savya";
-  const cursorKey = "stark_savya_message_cursor";
-  let cursor = Number(sessionStorage.getItem(cursorKey) || 0);
-  let stopped = false;
-  let toastTimer = null;
+  if (operator !== "SAVYA" || window.__starkSavyaTelegramPoller) return;
+  window.__starkSavyaTelegramPoller = true;
 
-  function showSavyaMessage(message) {
-    let toast = document.getElementById("starkSavyaTelegramToast");
-    if (!toast) {
-      toast = document.createElement("div");
-      toast.id = "starkSavyaTelegramToast";
-      toast.setAttribute("role", "status");
-      toast.setAttribute("aria-live", "polite");
-      toast.innerHTML = '<div class="stark-savya-toast-head"><span class="stark-savya-dot"></span> MESSAGE FROM STARK</div><div class="stark-savya-toast-body"></div><div class="stark-savya-toast-foot">R&amp;R TEAM • TELEGRAM</div>';
-      const style = document.createElement("style");
-      style.textContent = "#starkSavyaTelegramToast{position:fixed;z-index:2147483000;top:18px;right:18px;width:min(390px,calc(100vw - 28px));padding:16px 18px;border:1px solid rgba(91,190,255,.65);border-radius:14px;background:linear-gradient(145deg,#07172b,#102d4b);color:#eef8ff;box-shadow:0 14px 42px rgba(0,0,0,.42),0 0 22px rgba(0,174,255,.16);font-family:Arial,sans-serif;animation:starkSavyaToastIn .28s ease-out}#starkSavyaTelegramToast .stark-savya-toast-head{font-size:11px;font-weight:800;letter-spacing:1.6px;color:#67d7ff;display:flex;align-items:center;gap:9px}#starkSavyaTelegramToast .stark-savya-dot{width:8px;height:8px;border-radius:50%;background:#18d7ff;box-shadow:0 0 10px #18d7ff}#starkSavyaTelegramToast .stark-savya-toast-body{font-size:15px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0;color:#fff}#starkSavyaTelegramToast .stark-savya-toast-foot{font-size:9px;letter-spacing:1.5px;color:#83a8c7}@keyframes starkSavyaToastIn{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:translateY(0)}}@media(max-width:600px){#starkSavyaTelegramToast{top:10px;right:10px;width:calc(100vw - 20px)}}";
-      document.head.appendChild(style);
-      document.body.appendChild(toast);
-    }
-    toast.querySelector(".stark-savya-toast-body").textContent = message;
-    toast.style.display = "block";
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { toast.style.display = "none"; }, 12000);
+  const css = \`
+  .pt{position:fixed;top:40px;right:12px;width:min(520px,calc(100vw - 24px));height:200px;z-index:2147483000;font-family:system-ui,sans-serif;animation:pt-in .7s cubic-bezier(.2,1.4,.4,1)}
+  .pt.out{animation:pt-out .35s ease-in forwards}
+  .pt canvas{position:absolute;inset:-30px;width:calc(100% + 60px);height:calc(100% + 60px);pointer-events:none}
+  .pt-card{position:absolute;inset:40px 34px;display:flex;align-items:center;gap:16px;padding:0 40px 0 22px;background:#0a0d16f2;border:2px solid #ffa126;border-radius:60px;color:#fff;box-shadow:0 0 18px #ff7a00,inset 0 0 22px #ff6a0055}
+  .pt-icon{flex:none;width:58px;height:58px;border-radius:50%;background:radial-gradient(circle,#123e65,#06182b);border:2px solid #36baff;box-shadow:0 0 12px #00aaff,0 0 22px #008cff,inset 0 0 15px #00baff55;display:grid;place-items:center;overflow:hidden}
+  .pt-icon img{width:43px;height:43px;object-fit:contain;display:block;filter:drop-shadow(0 0 5px #00baff) drop-shadow(0 0 10px #008cff)}
+  .pt-content{flex:1;min-width:0}
+  .pt-title{font:italic 900 clamp(15px,4.4vw,23px)/1.15 system-ui,sans-serif;text-transform:uppercase;background:linear-gradient(#fff3b0,#ffa012);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .pt-text{margin-top:6px;font-size:clamp(13px,3.6vw,17px);overflow-wrap:anywhere;white-space:pre-line;color:#fff}
+  .pt-close{position:absolute;right:16px;top:14px;border:0;background:none;color:#ddd;font-size:22px;cursor:pointer;padding:0}
+  .pt-close:hover{color:#ffbd69}
+  @keyframes pt-in{from{transform:scale(.1) rotate(-25deg);opacity:0;filter:brightness(3)}to{transform:scale(1);opacity:1;filter:brightness(1)}}
+  @keyframes pt-out{to{transform:scale(.1) rotate(25deg);opacity:0;filter:brightness(3)}}
+  @media(max-width:520px){.pt{height:170px;top:30px}.pt-card{inset:35px 18px;gap:10px;padding:0 32px 0 13px}.pt-icon{width:43px;height:43px}.pt-icon img{width:32px;height:32px}.pt-close{right:11px;top:10px}}
+  @media(prefers-reduced-motion:reduce){.pt,.pt.out{animation-duration:.01s}} \`;
+  if (!document.getElementById("stark-portal-style")) {
+    const style=document.createElement("style"); style.id="stark-portal-style"; style.textContent=css; document.head.appendChild(style);
   }
 
-  async function poll() {
-    if (stopped || document.visibilityState !== "visible") return;
-    try {
-      const response = await fetch(endpoint + "?operator=SAVYA&since=" + encodeURIComponent(cursor), {
-        method: "GET", cache: "no-store", credentials: "omit"
-      });
-      if (!response.ok) return;
-      const data = await response.json();
-      if (!data.success || !Array.isArray(data.messages)) return;
-      for (const item of data.messages) {
-        if (Number(item.id) <= cursor) continue;
-        cursor = Number(item.id);
-        showSavyaMessage(String(item.text || ""));
-      }
-      sessionStorage.setItem(cursorKey, String(cursor));
-    } catch (_error) {}
-  }
+  let current=null;
+  window.showPortalMessage=({from="STARK",text="",duration=8000}={})=>{
+    current?.close();
+    const el=document.createElement("div"); el.className="pt"; el.setAttribute("role","status"); el.setAttribute("aria-live","polite");
+    el.innerHTML='<canvas></canvas><div class="pt-card"><div class="pt-icon"><img src="https://www.freepnglogos.com/uploads/avengers-png-logo/avengers-logo-transparent-png-image-download-2.png" alt="Avengers logo"></div><div class="pt-content"><div class="pt-title"></div><div class="pt-text"></div></div><button class="pt-close" type="button" aria-label="Close notification">×</button></div>';
+    el.querySelector(".pt-title").textContent="MESSAGE FROM "+from;
+    el.querySelector(".pt-text").textContent="“"+text+"”\n- "+from;
+    document.body.appendChild(el);
 
-  const pollTimer = setInterval(poll, 2500);
-  poll();
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") poll(); });
-  window.addEventListener("pagehide", () => { stopped = true; clearInterval(pollTimer); });
+    const cv=el.querySelector("canvas"),c=cv.getContext("2d"),W=el.offsetWidth+60,H=el.offsetHeight+60,d=window.devicePixelRatio||1;
+    cv.width=W*d;cv.height=H*d;c.scale(d,d);
+    const pill=(u,inset)=>{
+      const r=H/2-inset,s=W-2*inset-2*r,L=2*s+2*Math.PI*r;let p=(((u%1)+1)%1)*L;
+      const x0=inset+r,x1=x0+s,cy=H/2;
+      if(p<s)return[x0+p,cy-r,0,-1];p-=s;
+      if(p<Math.PI*r){const a=p/r-Math.PI/2;return[x1+Math.cos(a)*r,cy+Math.sin(a)*r,Math.cos(a),Math.sin(a)];}
+      p-=Math.PI*r;if(p<s)return[x1-p,cy+r,0,1];
+      const a=(p-s)/r+Math.PI/2;return[x0+Math.cos(a)*r,cy+Math.sin(a)*r,Math.cos(a),Math.sin(a)];
+    };
+    const runes="ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ";
+    const sparks=[];let frame=0,closed=false;
+    const draw=t=>{
+      if(closed)return;c.clearRect(0,0,W,H);c.globalCompositeOperation="lighter";
+      for(let k=0;k<7;k++){c.beginPath();for(let i=0;i<=160;i++){const u=i/160,[x,y,nx,ny]=pill(u,40+k*2),j=Math.sin(u*75+t/130+k*2)*3+Math.random()*3;c[i?"lineTo":"moveTo"](x+nx*j,y+ny*j);}c.strokeStyle=k<2?"#ffd36acc":"#ff6a0066";c.lineWidth=k<2?2.5:1.5;c.shadowColor="#ff7a00";c.shadowBlur=14;c.stroke();}
+      c.font="14px serif";c.textAlign="center";c.textBaseline="middle";c.fillStyle="#ffc04d";
+      for(let i=0;i<64;i++){const[x,y,nx,ny]=pill(i/64+t/24000,24);c.save();c.translate(x,y);c.rotate(Math.atan2(ny,nx)+Math.PI/2);c.fillText(runes[i%runes.length],0,0);c.restore();}
+      for(let i=0;i<9;i++){const[x,y,nx,ny]=pill(t/1400+(i%3)/3+Math.random()*.03,38),v=1+Math.random()*3;sparks.push({x,y,vx:nx*v*.6-ny*v,vy:ny*v*.6+nx*v,life:1});}
+      c.shadowBlur=0;
+      for(let i=sparks.length-1;i>=0;i--){const s=sparks[i];s.x+=s.vx;s.y+=s.vy;s.vy+=.06;s.life-=.035;if(s.life<=0){sparks.splice(i,1);continue;}c.strokeStyle="hsla("+(20+s.life*30)+",100%,"+(50+s.life*30)+"%,"+s.life+")";c.lineWidth=1.6;c.beginPath();c.moveTo(s.x,s.y);c.lineTo(s.x-s.vx*3,s.y-s.vy*3);c.stroke();}
+      frame=requestAnimationFrame(draw);
+    };
+    frame=requestAnimationFrame(draw);
+    let timer;const close=()=>{if(closed)return;closed=true;clearTimeout(timer);el.classList.add("out");setTimeout(()=>{cancelAnimationFrame(frame);el.remove();},400);if(current?.element===el)current=null;};
+    el.querySelector(".pt-close").onclick=close;if(duration>0)timer=setTimeout(close,duration);
+    current={close,element:el};return current;
+  };
+
+  // Telegram queue polling - SAVYA only, on every supported work page.
+  const endpoint="https://starkqr-oq7x.onrender.com/api/messages/savya";
+  const cursorKey="stark_savya_message_cursor";
+  let cursor=Number(sessionStorage.getItem(cursorKey)||0),stopped=false,busy=false;
+  async function poll(){
+    if(stopped||busy||document.visibilityState!=="visible")return;busy=true;
+    try{
+      const response=await fetch(endpoint+"?operator=SAVYA&since="+encodeURIComponent(cursor),{method:"GET",cache:"no-store",credentials:"omit"});
+      if(!response.ok)return;
+      const data=await response.json();if(!data.success||!Array.isArray(data.messages))return;
+      for(const item of data.messages){const id=Number(item.id);if(id<=cursor)continue;cursor=id;window.showPortalMessage({from:"STARK",text:String(item.text||""),duration:8000});}
+      sessionStorage.setItem(cursorKey,String(cursor));
+    }catch(error){console.warn("SAVYA Telegram notification check failed:",error);}
+    finally{busy=false;}
+  }
+  const timer=setInterval(poll,2500);poll();
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")poll();});
+  window.addEventListener("pagehide",()=>{stopped=true;clearInterval(timer);});
 })();
-
 
     const loadingBar = document.getElementById("loadingBar");
     const loadingPercent = document.getElementById("loadingPercent");
