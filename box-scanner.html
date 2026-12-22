@@ -2226,5 +2226,51 @@ function goBack(){
   }
 })();
 </script>
+
+<!-- SAVYA-only Telegram floating notifications -->
+<script>
+(function () {
+  const operator = String(sessionStorage.getItem("wms_user") || window.operatorName || "").trim().toUpperCase();
+  if (operator !== "SAVYA") return;
+  const endpoint = "https://starkqr-oq7x.onrender.com/api/messages/savya";
+  const cursorKey = "stark_savya_message_cursor";
+  let cursor = Number(sessionStorage.getItem(cursorKey) || 0);
+  let hidden = false;
+  let toastTimer = null;
+  function showMessage(message) {
+    let toast = document.getElementById("starkSavyaTelegramToast");
+    if (!toast) {
+      toast = document.createElement("div");
+      toast.id = "starkSavyaTelegramToast";
+      toast.setAttribute("role", "status");
+      toast.setAttribute("aria-live", "polite");
+      toast.innerHTML = '<div style="font-size:11px;font-weight:800;letter-spacing:1.5px;color:#67d7ff">● MESSAGE FOR YOU</div><div class="stark-savya-message" style="font-size:15px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0;color:#fff"></div><div style="font-size:9px;letter-spacing:1.5px;color:#83a8c7">R&amp;R TEAM • TELEGRAM</div>';
+      Object.assign(toast.style,{position:"fixed",zIndex:"2147483000",top:"12px",right:"12px",width:"min(390px,calc(100vw - 24px))",padding:"16px 18px",border:"1px solid rgba(91,190,255,.65)",borderRadius:"14px",background:"linear-gradient(145deg,#07172b,#102d4b)",boxShadow:"0 14px 42px rgba(0,0,0,.42)",fontFamily:"Arial,sans-serif"});
+      document.body.appendChild(toast);
+    }
+    toast.querySelector(".stark-savya-message").textContent=message;
+    toast.style.display="block";
+    clearTimeout(toastTimer);
+    toastTimer=setTimeout(()=>toast.style.display="none",12000);
+  }
+  async function poll(){
+    if(hidden || document.visibilityState!=="visible") return;
+    try{
+      const response=await fetch(endpoint+"?operator=SAVYA&since="+encodeURIComponent(cursor),{cache:"no-store"});
+      if(!response.ok) return;
+      const data=await response.json();
+      if(!data.success || !data.online || !Array.isArray(data.messages)) return;
+      data.messages.forEach(item=>{
+        if(Number(item.id)>cursor){cursor=Number(item.id);showMessage(String(item.text||""));}
+      });
+      sessionStorage.setItem(cursorKey,String(cursor));
+    }catch(_error){}
+  }
+  const timer=setInterval(poll,2500);
+  poll();
+  document.addEventListener("visibilitychange",()=>{hidden=document.visibilityState!=="visible";if(!hidden)poll();});
+  window.addEventListener("pagehide",()=>clearInterval(timer));
+})();
+</script>
 </body>
 </html>
