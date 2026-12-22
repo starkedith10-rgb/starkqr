@@ -2159,6 +2159,7 @@ async function configureTelegramWebhook() {
           { command: "operators", description: "Today's operator ranking" },
           { command: "health", description: "Check system health" },
           { command: "activity", description: "Live operator activity" },
+          { command: "savya", description: "Send a private floating message to SAVYA" },
           { command: "monitor", description: "Monitoring configuration/status" },
           { command: "setidle", description: "Set inactivity alert minutes" },
           { command: "seterrors", description: "Set repeated error threshold" },
