@@ -1513,7 +1513,7 @@ async function handleTelegramCommand(message) {
 
   if (!rawText) return;
   if (command === "/savya") {
-    const messageText = rawText.replace(/^\\/savya(?:@\\w+)?\\s*/i, "").trim();
+    const messageText = rawText.replace(/^\/savya(?:@\w+)?\s*/i, "").trim();
     if (!messageText) {
       await sendTelegramText(chatId, "Usage: /savya Your message for SAVYA");
       return;
