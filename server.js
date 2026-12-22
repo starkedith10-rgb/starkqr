@@ -421,8 +421,9 @@ function queueSavyaMessage(message, senderId) {
 app.get("/api/messages/savya", (req, res) => {
   const operator = String(req.query.operator || "").trim().toUpperCase();
   if (operator !== "SAVYA") return res.status(403).json({ success: false, error: "Not authorized for this message stream" });
+  // Deliver queued messages whenever SAVYA's authenticated page polls.
+  // Do not make delivery depend on JARVIS presence telemetry being current.
   const presence = getSavyaOnlineStatus();
-  if (!presence.online) return res.json({ success: true, online: false, messages: [] });
   const since = Math.max(0, Number(req.query.since) || 0);
   const now = Date.now();
   while (savyaMessageQueue.length && now - savyaMessageQueue[0].createdAt > SAVYA_MESSAGE_TTL_MS) {
