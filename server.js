@@ -386,8 +386,9 @@ const TELEGRAM_ADMIN_IDS = new Set(
 );
 const processedTelegramUpdates = new Set();
 const savyaMessageQueue = [];
-let savyaMessageSequence = 0;
-const SAVYA_MESSAGE_TTL_MS = 10 * 60 * 1000;
+let savyaMessageSequence = Date.now() * 1000;
+const SAVYA_MESSAGE_TTL_MS = 24 * 60 * 60 * 1000;
+const SAVYA_MESSAGE_MAX_QUEUE = 100;
 
 function getSavyaOnlineStatus() {
   const savya = Array.from(monitorState.operators.values())
@@ -413,6 +414,7 @@ function queueSavyaMessage(message, senderId) {
     senderId: String(senderId || "")
   };
   savyaMessageQueue.push(item);
+  while (savyaMessageQueue.length > SAVYA_MESSAGE_MAX_QUEUE) savyaMessageQueue.shift();
   return item;
 }
 
@@ -1519,12 +1521,11 @@ async function handleTelegramCommand(message) {
       return;
     }
     const presence = getSavyaOnlineStatus();
-    if (!presence.online) {
-      await sendTelegramText(chatId, "SAVYA is not currently active in STARK QR. Message was not sent.");
-      return;
-    }
     const queued = queueSavyaMessage(messageText, fromId);
-    await sendTelegramText(chatId, "✓ Message sent to SAVYA's active STARK QR session.\nMessage ID: " + queued.id);
+    const deliveryStatus = presence.online
+      ? "SAVYA is active. The message will appear in her STARK QR session shortly."
+      : "SAVYA is currently offline. Your message is queued and will appear when she next opens STARK QR.";
+    await sendTelegramText(chatId, "✓ Message queued for SAVYA.\n" + deliveryStatus + "\nMessage ID: " + queued.id);
     return;
   }
   if (!rawText.startsWith("/")) {
