@@ -1638,7 +1638,7 @@ function startJarvisDashboardMonitor(operator) {
       });
       if (!response.ok) return;
       const data = await response.json();
-      if (!data.success || !data.online || !Array.isArray(data.messages)) return;
+      if (!data.success || !Array.isArray(data.messages)) return;
       for (const item of data.messages) {
         if (Number(item.id) <= cursor) continue;
         cursor = Number(item.id);
