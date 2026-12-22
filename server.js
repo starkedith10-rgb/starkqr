@@ -2189,6 +2189,8 @@ process.on("uncaughtException", (error) => {
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`R&R Team Telegram API listening on port ${PORT}`);
+  // Register the Telegram webhook and publish the bot command menu on every server start.
+  configureTelegramWebhook();
   if (jarvisSheetsStatus.configured) {
     initializeJarvisSheets().catch((error) => {
       jarvisSheetsStatus.connected = false;
