@@ -385,6 +385,53 @@ const TELEGRAM_ADMIN_IDS = new Set(
     .split(",").map((value) => value.trim()).filter(Boolean)
 );
 const processedTelegramUpdates = new Set();
+const savyaMessageQueue = [];
+let savyaMessageSequence = 0;
+const SAVYA_MESSAGE_TTL_MS = 10 * 60 * 1000;
+
+function getSavyaOnlineStatus() {
+  const savya = Array.from(monitorState.operators.values())
+    .find((item) => String(item.name || "").trim().toUpperCase() === "SAVYA");
+  if (!savya || savya.loggedOutAt) return { online: false, operator: savya || null };
+  const lastSeen = Number(savya.presenceAt || savya.lastSeenAt || 0);
+  const activeState = String(savya.activityState || "").toUpperCase();
+  const online = Boolean(lastSeen && Date.now() - lastSeen <= 45000 &&
+    activeState !== "PAGE_HIDDEN" && activeState !== "LOGGED_OUT");
+  return { online, operator: savya };
+}
+
+function queueSavyaMessage(message, senderId) {
+  const now = Date.now();
+  while (savyaMessageQueue.length && now - savyaMessageQueue[0].createdAt > SAVYA_MESSAGE_TTL_MS) {
+    savyaMessageQueue.shift();
+  }
+  const item = {
+    id: ++savyaMessageSequence,
+    target: "SAVYA",
+    text: String(message || "").trim().slice(0, 1500),
+    createdAt: now,
+    senderId: String(senderId || "")
+  };
+  savyaMessageQueue.push(item);
+  return item;
+}
+
+app.get("/api/messages/savya", (req, res) => {
+  const operator = String(req.query.operator || "").trim().toUpperCase();
+  if (operator !== "SAVYA") return res.status(403).json({ success: false, error: "Not authorized for this message stream" });
+  const presence = getSavyaOnlineStatus();
+  if (!presence.online) return res.json({ success: true, online: false, messages: [] });
+  const since = Math.max(0, Number(req.query.since) || 0);
+  const now = Date.now();
+  while (savyaMessageQueue.length && now - savyaMessageQueue[0].createdAt > SAVYA_MESSAGE_TTL_MS) {
+    savyaMessageQueue.shift();
+  }
+  const messages = savyaMessageQueue
+    .filter((item) => item.id > since && item.target === "SAVYA")
+    .map(({ id, text, createdAt }) => ({ id, text, createdAt }));
+  return res.json({ success: true, online: true, messages });
+});
+
 let monitorIdleMinutes = Math.max(1, Number(process.env.MONITOR_IDLE_MINUTES) || 15);
 let monitorErrorThreshold = Math.max(2, Number(process.env.MONITOR_ERROR_THRESHOLD) || 3);
 let monitorErrorWindowMinutes = Math.max(1, Number(process.env.MONITOR_ERROR_WINDOW_MINUTES) || 10);
@@ -1465,6 +1512,21 @@ async function handleTelegramCommand(message) {
   }
 
   if (!rawText) return;
+  if (command === "/savya") {
+    const messageText = rawText.replace(/^\\/savya(?:@\\w+)?\\s*/i, "").trim();
+    if (!messageText) {
+      await sendTelegramText(chatId, "Usage: /savya Your message for SAVYA");
+      return;
+    }
+    const presence = getSavyaOnlineStatus();
+    if (!presence.online) {
+      await sendTelegramText(chatId, "SAVYA is not currently active in STARK QR. Message was not sent.");
+      return;
+    }
+    const queued = queueSavyaMessage(messageText, fromId);
+    await sendTelegramText(chatId, "✓ Message sent to SAVYA's active STARK QR session.\nMessage ID: " + queued.id);
+    return;
+  }
   if (!rawText.startsWith("/")) {
     await answerJarvisQuestion(chatId, fromId, rawText, { voiceReply: true });
     return;
@@ -1481,6 +1543,7 @@ async function handleTelegramCommand(message) {
       "/operators — Combined operator ranking today",
       "/health — Render and dashboard health",
       "/activity — Live operator activity and idle status",
+      "/savya message — Send a floating message to SAVYA in STARK QR",
       "/monitor — Monitoring thresholds and last scan status",
       "/setidle 15 — Set no-scanning alert threshold",
       "/seterrors 3 10 — Set repeated-error threshold and window",
