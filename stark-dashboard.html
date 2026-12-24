@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STARK QR — Command Dashboard</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="access-guard.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#030b18;--panel:#061a31;--line:#087bc2;--blue:#159cff;--cyan:#63d9ff;--green:#19e875;--yellow:#ffd52e}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--bg);color:#eef7ff;font-family:Arial,Helvetica,sans-serif}body{overflow-x:hidden}
+.top{height:104px;display:flex;align-items:center;justify-content:space-between;padding:0 30px;border-bottom:1px solid #07528a;background:linear-gradient(100deg,#020916,#061a31 55%,#020916);box-shadow:0 5px 30px #0009;position:relative;z-index:2}
+.brand{display:flex;align-items:center;gap:25px}.brand img{width:350px;max-width:35vw;height:auto;max-height:68px;object-fit:contain}.brand-line{height:54px;width:1px;background:#8fcfff}.tagline{font-size:clamp(12px,1.5vw,21px);letter-spacing:.38em;color:#c4d9f2;font-style:italic;white-space:nowrap}
+.user-area{display:flex;align-items:center;gap:18px}.avatar{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#cceaff;color:#3276ad;font-size:25px;border:2px solid #5bbcff;position:relative}.avatar:after{content:"";position:absolute;width:12px;height:12px;border-radius:50%;background:#16e879;right:-1px;bottom:0;border:2px solid #061326}.user-name{font-weight:800;font-size:15px}.user-role{color:#9db8d3;font-size:12px;margin-top:3px}.logout{border:0;background:transparent;color:#c6e8ff;font-size:25px;cursor:pointer;padding:8px 0 8px 12px}
+.layout{display:flex;min-height:calc(100vh - 104px)}.side{width:210px;flex:0 0 210px;background:linear-gradient(180deg,#061a31,#031020);border-right:1px solid #07528a;padding:32px 10px 20px}.nav{display:flex;align-items:center;gap:15px;padding:13px 15px;margin:4px 0;color:#d0e3f5;border-radius:5px;cursor:pointer;font-size:16px}.nav i{width:22px;text-align:center;font-size:19px;color:#a6d9ff}.nav.active{background:linear-gradient(90deg,#087bca,#064078);box-shadow:inset 4px 0 #18c6ff}.nav:hover{background:#0b3152}.sep{height:1px;background:#14517c;margin:14px 8px}
+main{flex:1;min-width:0;padding:52px 28px 28px;background:radial-gradient(ellipse at 78% 2%,#09213b 0,transparent 34%),#020b18}
+.heading{display:flex;justify-content:space-between;align-items:flex-end;margin:0 14px 28px}.heading h1{font-size:clamp(28px,3vw,45px);font-weight:900;font-style:italic;margin:0;text-transform:uppercase;letter-spacing:-1px}.heading h1 span{color:#1b9fff}.heading p{font-size:19px;color:#d1e3f4;margin:9px 0 0}.live{color:var(--green);font-weight:bold;font-size:13px;white-space:nowrap}.live i{margin-right:8px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:17px}.metric{min-width:0;border:1px solid #147ac0;border-radius:18px;background:linear-gradient(145deg,#092746,#041426 75%);padding:20px 24px;box-shadow:inset 0 0 22px #0874b522,0 8px 25px #0006}.metric-head{display:flex;align-items:center;justify-content:space-between;font-size:25px;font-weight:800;padding-bottom:14px;border-bottom:1px solid #28618c}.metric-head .left{display:flex;align-items:center;gap:15px}.metric-head i{color:#8bd7ff;font-size:34px}.trend{color:var(--green)!important;font-size:27px!important}.metric-values{display:grid;grid-template-columns:repeat(3,1fr);margin-top:13px}.metric-values>div{padding:9px 10px;border-right:1px solid #46627e}.metric-values>div:first-child{padding-left:0}.metric-values>div:last-child{border:0}.metric-values small{display:block;color:#d2e3f5;font-size:15px;margin-bottom:10px}.metric-values strong{font-size:clamp(20px,2vw,29px);white-space:nowrap}.scanned{color:var(--green)}.pending{color:var(--yellow)}
+.lower{display:grid;grid-template-columns:minmax(390px,.9fr) minmax(420px,1.1fr);gap:22px;margin-top:34px}.panel{border:1px solid #147ac0;border-radius:18px;background:linear-gradient(145deg,#09213a,#041426);overflow:hidden;box-shadow:0 8px 24px #0006}.panel-head{padding:17px 23px;border-bottom:1px solid #1b527d;display:flex;align-items:center;gap:13px;font-size:20px;font-weight:800}.panel-head i{font-size:26px;color:#ffcf35}.performance{padding:22px;display:flex;align-items:center;gap:28px;min-height:185px}.ring{width:166px;height:166px;flex:0 0 166px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--green) var(--achievement,0%),#1a4260 0);position:relative}.ring:before{content:"";position:absolute;inset:13px;border-radius:50%;background:#06172a}.ring-center{position:relative;text-align:center}.ring-center strong{font-size:39px;display:block}.ring-center span{font-size:15px}.stats{border-left:1px solid #54718e;padding-left:27px;display:grid;gap:17px;flex:1}.stat{display:flex;align-items:center;gap:13px;font-size:16px;white-space:nowrap}.stat i{font-size:24px;color:#a8cfff;width:27px;text-align:center}.stat b{font-size:23px;margin-left:auto}
+.chart-wrap{padding:12px 18px 6px;height:185px}.chart-wrap canvas{width:100%;height:100%;display:block}.chart-labels{display:flex;justify-content:space-between;padding:0 20px 15px;color:#b8cde1;font-size:13px}
+.footer{margin-top:28px;border-top:1px solid #14527e;padding:16px 4px 0;display:flex;justify-content:space-between;align-items:center;color:#b8d3e9}.footer img{width:240px;max-width:34vw;height:auto;max-height:42px;object-fit:contain}.footer .motto{letter-spacing:.22em;font-size:16px}.footer .ok{color:var(--green);font-weight:800;font-size:15px}.footer .ok i{font-size:23px;margin-right:10px}
+.error{display:none;color:#ff9aa2;background:#42131d;border:1px solid #a63b4b;padding:10px 14px;border-radius:8px;margin:12px 0}
+@media(max-width:1100px){.lower{grid-template-columns:1fr}.cards{gap:10px}.metric{padding:16px}.metric-values strong{font-size:21px}}
+@media(max-width:760px){.top{height:76px;padding:0 13px}.brand{gap:10px}.brand img{width:160px;max-width:38vw}.brand-line,.tagline{display:none}.user-area{gap:10px}.avatar{width:36px;height:36px}.layout{min-height:calc(100vh - 76px)}.side{width:58px;flex-basis:58px;padding:15px 5px}.nav{justify-content:center;padding:13px 4px}.nav span{display:none}.nav i{font-size:18px}main{padding:28px 12px}.heading{margin:0 4px 20px;display:block}.heading h1{font-size:28px}.heading p{font-size:14px}.live{display:block;margin-top:12px}.cards{grid-template-columns:1fr}.metric{padding:16px 18px}.metric-head{font-size:22px}.lower{grid-template-columns:minmax(0,1fr);gap:15px;margin-top:18px}.performance{gap:15px;padding:15px}.ring{width:125px;height:125px;flex-basis:125px}.ring-center strong{font-size:30px}.stats{padding-left:14px;gap:13px}.stat{font-size:12px;gap:7px}.stat b{font-size:17px}.footer{gap:10px;flex-wrap:wrap}.footer img{width:150px}.footer .motto{font-size:10px;letter-spacing:.1em}.footer .ok{font-size:11px}}
+@media(max-width:390px){.metric-values small{font-size:12px}.metric-values strong{font-size:18px}.performance{gap:9px}.ring{width:105px;height:105px;flex-basis:105px}.ring:before{inset:9px}.stat b{font-size:15px}}
+</style>
+</head>
+<body>
+<header class="top">
+ <div class="brand"><img src="assets/stark-solutions-no-blue.png" alt="STARK QR"><div class="brand-line"></div><div class="tagline">SCAN • TRACK • ACHIEVE</div></div>
+ <div class="user-area"><div class="avatar"><i class="fa-solid fa-user"></i></div><div><div class="user-name" id="operatorName">STARK</div><div class="user-role">Operator</div></div><button class="logout" onclick="logout()" title="Logout"><i class="fa-solid fa-arrow-right-from-bracket"></i></button></div>
+</header>
+<div class="layout">
+ <aside class="side">
+  <div class="nav active"><i class="fa-solid fa-house"></i><span>Dashboard</span></div>
+  <div class="nav" onclick="openScanner('w2r')"><i class="fa-solid fa-qrcode"></i><span>W2R</span></div>
+  <div class="nav" onclick="openScanner('r2w')"><i class="fa-solid fa-rotate"></i><span>R2W</span></div>
+  <div class="nav" onclick="openScanner('srn')"><i class="fa-solid fa-clipboard-list"></i><span>SRN</span></div>
+  <div class="sep"></div>
+  <div class="nav" onclick="go('S2W%20QR.html')"><i class="fa-solid fa-qrcode"></i><span>S2W QR</span></div>
+  <div class="nav" onclick="go('mit.html')"><i class="fa-solid fa-print"></i><span>MIT</span></div>
+  <div class="nav" onclick="go('serial.html')"><i class="fa-solid fa-box"></i><span>Serial</span></div>
+  <div class="nav" onclick="go('accept.html')"><i class="fa-solid fa-box-open"></i><span>Accept</span></div>
+  <div class="nav" onclick="go('nonserial.html')"><i class="fa-solid fa-cubes"></i><span>Non-Serial</span></div>
+  <div class="sep"></div>
+  <div class="nav" onclick="go('admin.html')"><i class="fa-solid fa-chart-column"></i><span>Reports</span></div>
+  <div class="nav" onclick="go('admin.html')"><i class="fa-solid fa-gear"></i><span>Settings</span></div>
+  <div class="nav" onclick="go('admin.html')"><i class="fa-solid fa-circle-question"></i><span>Help</span></div>
+ </aside>
+ <main>
+  <div class="heading"><div><h1>STARK QR <span>DASHBOARD</span></h1><p>Real-Time Scanning. Maximum Productivity.</p></div><div class="live"><i class="fa-solid fa-circle"></i>System Online</div></div>
+  <div class="error" id="error"></div>
+  <section class="cards">
+   <article class="metric"><div class="metric-head"><div class="left"><i class="fa-solid fa-qrcode"></i>W2R</div><i class="fa-solid fa-chart-line trend"></i></div><div class="metric-values"><div><small>Required</small><strong id="w2r-required">—</strong></div><div><small>Scanned</small><strong class="scanned" id="w2r-scanned">—</strong></div><div><small>Pending</small><strong class="pending" id="w2r-pending">—</strong></div></div></article>
+   <article class="metric"><div class="metric-head"><div class="left"><i class="fa-solid fa-rotate"></i>R2W</div><i class="fa-solid fa-chart-line trend"></i></div><div class="metric-values"><div><small>Required</small><strong id="r2w-required">—</strong></div><div><small>Scanned</small><strong class="scanned" id="r2w-scanned">—</strong></div><div><small>Pending</small><strong class="pending" id="r2w-pending">—</strong></div></div></article>
+   <article class="metric"><div class="metric-head"><div class="left"><i class="fa-solid fa-star"></i>SRN</div><i class="fa-solid fa-chart-line trend"></i></div><div class="metric-values"><div><small>Required</small><strong id="srn-required">—</strong></div><div><small>Scanned</small><strong class="scanned" id="srn-scanned">—</strong></div><div><small>Pending</small><strong class="pending" id="srn-pending">—</strong></div></div></article>
+  </section>
+  <section class="lower">
+   <article class="panel"><div class="panel-head"><i class="fa-solid fa-trophy"></i>Team Performance</div><div class="performance"><div class="ring" id="achievementRing"><div class="ring-center"><strong id="achievement">—%</strong><span>Achievement</span></div></div><div class="stats"><div class="stat"><i class="fa-solid fa-users"></i><span>Total Operators</span><b id="operators">—</b></div><div class="stat"><i class="fa-solid fa-circle-check" style="color:#19e875"></i><span>Active Today</span><b id="active">—</b></div><div class="stat"><i class="fa-regular fa-clock"></i><span>Today's Scans</span><b id="today">—</b></div></div></div></article>
+   <article class="panel"><div class="panel-head"><i class="fa-solid fa-arrow-trend-up"></i>Live Activity <span style="margin-left:auto;color:#19e875;font-size:13px"><i class="fa-solid fa-circle"></i> System Online</span></div><div class="chart-wrap"><canvas id="activity" width="900" height="220"></canvas></div><div class="chart-labels"><span>Recent</span><span>Live</span></div></article>
+  </section>
+  <footer class="footer"><img src="assets/stark-solutions-no-blue.png" alt="STARK SOLUTIONS"><span class="motto">Built for Performance. Designed for You.</span><span class="ok"><i class="fa-solid fa-shield-halved"></i>All Systems Operational</span></footer>
+ </main>
+</div>
+<script>
+const API="https://script.google.com/macros/s/AKfycbwKXUz5jh8Nmmj2euxU0mp9X-_pxZMaXNNEghelnlXIKZg_yLgk16OGGNwew6WAbf_E1g/exec";
+const MODULES={w2r:"dashboard",r2w:"r2w-dashboard",srn:"srn-dashboard"};
+const operator=String(sessionStorage.getItem("wms_user")||"").trim().toUpperCase();
+const deviceId=localStorage.getItem("stark_access_device_id")||"";
+document.getElementById("operatorName").textContent=operator||"STARK";
+const fmt=n=>(Number(n)||0).toLocaleString("en-IN");
+const series=[];
+let refreshBusy=false;
+function go(page){location.href=page}
+function openScanner(module){
+ const pages={w2r:"scanner",r2w:"r2w-scanner",srn:"srn-scanner"};
+ const url=API+"?page="+encodeURIComponent(pages[module])+"&user="+encodeURIComponent(operator)+"&deviceId="+encodeURIComponent(deviceId);
+ window.open(url,"_blank");
+}
+async function fetchModule(module){
+ const url=API+"?action="+encodeURIComponent(MODULES[module])+"&user="+encodeURIComponent(operator)+"&deviceId="+encodeURIComponent(deviceId)+"&nocache="+Date.now();
+ const response=await fetch(url,{cache:"no-store"});
+ if(!response.ok)throw new Error(module.toUpperCase()+" HTTP "+response.status);
+ const data=await response.json();
+ if(data.success===false)throw new Error(data.error||module.toUpperCase()+" data unavailable");
+ return data;
+}
+function drawChart(){
+ const canvas=document.getElementById("activity"),ctx=canvas.getContext("2d");
+ const dpr=window.devicePixelRatio||1,w=canvas.clientWidth,h=canvas.clientHeight;
+ canvas.width=Math.max(1,Math.round(w*dpr));canvas.height=Math.max(1,Math.round(h*dpr));ctx.scale(dpr,dpr);
+ ctx.clearRect(0,0,w,h);ctx.strokeStyle="rgba(91,164,211,.19)";ctx.lineWidth=1;
+ for(let i=0;i<5;i++){let y=12+i*(h-28)/4;ctx.beginPath();ctx.moveTo(4,y);ctx.lineTo(w-4,y);ctx.stroke()}
+ if(series.length<2)return;
+ const max=Math.max(1,...series),min=Math.min(0,...series),range=Math.max(1,max-min);
+ const pts=series.map((v,i)=>({x:5+i*(w-10)/(series.length-1),y:h-12-((v-min)/range)*(h-32)}));
+ const grad=ctx.createLinearGradient(0,0,0,h);grad.addColorStop(0,"rgba(44,180,255,.34)");grad.addColorStop(1,"rgba(44,180,255,0)");
+ ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.lineTo(pts[pts.length-1].x,h-12);ctx.lineTo(pts[0].x,h-12);ctx.closePath();ctx.fillStyle=grad;ctx.fill();
+ ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.strokeStyle="#59d5ff";ctx.lineWidth=3;ctx.shadowColor="#28baff";ctx.shadowBlur=10;ctx.stroke();ctx.shadowBlur=0;
+ pts.forEach(p=>{ctx.beginPath();ctx.arc(p.x,p.y,4,0,Math.PI*2);ctx.fillStyle="#8beaff";ctx.fill()});
+}
+async function refresh(){
+ if(refreshBusy)return;refreshBusy=true;
+ try{
+  const [w,r,s]=await Promise.all(["w2r","r2w","srn"].map(fetchModule));
+  const all=[w,r,s],keys=["w2r","r2w","srn"];
+  let required=0,scanned=0,pending=0,today=0;const names={};
+  all.forEach((d,i)=>{
+   const k=keys[i],req=Number(d.totalRequired)||0,sc=Number(d.totalScanned)||0,pen=Number(d.totalPending)||0,td=Number(d.totalTodayScanned)||0;
+   required+=req;scanned+=sc;pending+=pen;today+=td;
+   document.getElementById(k+"-required").textContent=fmt(req);
+   document.getElementById(k+"-scanned").textContent=fmt(sc);
+   document.getElementById(k+"-pending").textContent=fmt(pen);
+   Object.entries(d.nameWise||{}).forEach(([name,count])=>{names[name]=(names[name]||0)+(Number(count)||0)});
+  });
+  const achievement=required?Math.min(100,scanned/required*100):0;
+  document.getElementById("achievement").textContent=Math.round(achievement)+"%";
+  document.getElementById("achievementRing").style.setProperty("--achievement",achievement+"%");
+  document.getElementById("operators").textContent=fmt(Object.keys(names).length);
+  document.getElementById("active").textContent=fmt(Object.keys(names).length);
+  document.getElementById("today").textContent=fmt(today);
+  series.push(today);if(series.length>9)series.shift();drawChart();
+  document.getElementById("error").style.display="none";
+ }catch(error){const box=document.getElementById("error");box.textContent="Dashboard refresh issue: "+error.message;box.style.display="block"}
+ finally{refreshBusy=false}
+}
+function presence(state){
+ fetch("https://starkqr-oq7x.onrender.com/api/monitor/presence",{method:"POST",mode:"cors",headers:{"Content-Type":"application/json"},body:JSON.stringify({operator,module:"DASHBOARD",page:"STARK Command Dashboard",state}),keepalive:true}).catch(()=>{});
+}
+let logoutSent=false;
+function sendLogout(){
+ if(logoutSent||!operator)return;logoutSent=true;
+ fetch("https://starkqr-oq7x.onrender.com/api/monitor/logout",{method:"POST",mode:"cors",headers:{"Content-Type":"application/json"},body:JSON.stringify({operator,module:"DASHBOARD",page:"STARK Command Dashboard"}),keepalive:true}).catch(()=>{});
+}
+function logout(){sendLogout();sessionStorage.removeItem("wms_user");sessionStorage.removeItem("wms_device_id");location.replace("login.html")}
+if(operator!=="STARK"){location.replace("index.html");}
+else{
+ presence("FOCUSED");document.addEventListener("visibilitychange",()=>presence(document.visibilityState==="visible"?"FOCUSED":"PAGE_HIDDEN"));
+ window.addEventListener("pagehide",sendLogout);window.addEventListener("resize",drawChart);
+ refresh();setInterval(refresh,30000);setInterval(()=>presence(document.visibilityState==="visible"?"FOCUSED":"PAGE_HIDDEN"),15000);
+}
+</script>
+</body></html>
