@@ -2254,7 +2254,7 @@ app.post("/api/access/verify", async (req, res) => {
     return res.status(400).json({ success: false, approved: false, error: "Invalid verification details." });
   }
   try {
-    const record = await readAccessRecord(accessDeviceHash(deviceId));
+    const record = await readAccessRecord(accessDeviceHash(deviceId, operator));
     const approved = Boolean(record && record.operator === operator && record.status === "approved");
     return res.json({ success: true, approved, status: record?.status || "not_requested" });
   } catch (error) {
