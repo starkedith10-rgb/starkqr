@@ -1544,8 +1544,9 @@ async function writeAccessOperatorPolicy(operator, status, adminId) {
         record.decidedAt = new Date().toISOString();
         record.decidedBy = String(adminId);
         await postJarvisSheets("setting", { setting: key, value: JSON.stringify(record) });
+        if (record.deviceHash) ACCESS_RECORD_CACHE.delete(record.deviceHash);
       } catch (error) {
-        console.error("Unable to revoke old STARK QR device approval:", String(error.message || error).slice(0, 160));
+        throw new Error("Unable to revoke a previous device approval for " + normalized + ": " + String(error.message || error).slice(0, 120));
       }
     }
   }
