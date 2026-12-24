@@ -1498,6 +1498,13 @@ function accessSettingName(deviceHash) {
   return "STARK_ACCESS_DEVICE_" + deviceHash;
 }
 
+function accessOperatorSettingName(operator) {
+  if (!JARVIS_SECRET) throw new Error("JARVIS_SECRET is not configured");
+  const normalized = normalizeAccessOperator(operator);
+  const digest = createHmac("sha256", JARVIS_SECRET).update(normalized).digest("hex");
+  return "STARK_ACCESS_OPERATOR_" + digest;
+}
+
 async function readAccessSettings() {
   const result = await postJarvisSheets("read", { view: "settings" });
   return result.settings || {};
@@ -1514,6 +1521,82 @@ async function readAccessRecord(deviceHash) {
   }
   ACCESS_RECORD_CACHE.set(deviceHash, { record, expiresAt: Date.now() + 4000 });
   return record;
+}
+
+async function readAccessOperatorPolicy(operator, settings = null) {
+  const allSettings = settings || await readAccessSettings();
+  const raw = allSettings[accessOperatorSettingName(operator)]?.value || "";
+  if (!raw) return null;
+  try { return JSON.parse(raw); } catch (_error) { return null; }
+}
+
+async function revokeAccessOperatorDevices(operator, adminId) {
+  const normalized = normalizeAccessOperator(operator);
+  const settings = await readAccessSettings();
+  let revoked = 0;
+  for (const [key, setting] of Object.entries(settings)) {
+    if (!key.startsWith("STARK_ACCESS_DEVICE_") || !setting?.value) continue;
+    try {
+      const record = JSON.parse(setting.value);
+      if (normalizeAccessOperator(record.operator) !== normalized) continue;
+      if (record.status !== "revoked") {
+        record.status = "revoked";
+        record.decidedAt = new Date().toISOString();
+        record.decidedBy = String(adminId);
+        await postJarvisSheets("setting", { setting: key, value: JSON.stringify(record) });
+        revoked += 1;
+      }
+      if (record.deviceHash) ACCESS_RECORD_CACHE.delete(record.deviceHash);
+    } catch (error) {
+      throw new Error("Unable to revoke a device approval for " + normalized + ": " + String(error.message || error).slice(0, 120));
+    }
+  }
+  return revoked;
+}
+
+async function writeAccessOperatorPolicy(operator, status, adminId) {
+  const normalized = normalizeAccessOperator(operator);
+  // Unblocking restores request access but never silently restores old browser approvals.
+  if (status === "active") await revokeAccessOperatorDevices(normalized, adminId);
+  await postJarvisSheets("setting", {
+    setting: accessOperatorSettingName(normalized),
+    value: JSON.stringify({ operator: normalized, status, updatedAt: new Date().toISOString(), updatedBy: String(adminId) })
+  });
+}
+
+async function listManagedAccessUsers() {
+  const settings = await readAccessSettings();
+  const users = new Map();
+  for (const [key, setting] of Object.entries(settings)) {
+    if (!key.startsWith("STARK_ACCESS_DEVICE_") || !setting?.value) continue;
+    try {
+      const record = JSON.parse(setting.value);
+      const operator = normalizeAccessOperator(record.operator);
+      if (!operator) continue;
+      const item = users.get(operator) || { operator, devices: 0, latestAt: "", latestStatus: "unknown" };
+      item.devices += 1;
+      if (!item.latestAt || String(record.createdAt || "") > item.latestAt) {
+        item.latestAt = String(record.createdAt || "");
+        item.latestStatus = String(record.status || "unknown").toLowerCase();
+      }
+      users.set(operator, item);
+    } catch (_error) {}
+  }
+  for (const [key, setting] of Object.entries(settings)) {
+    if (!key.startsWith("STARK_ACCESS_OPERATOR_") || !setting?.value) continue;
+    try {
+      const policy = JSON.parse(setting.value);
+      const operator = normalizeAccessOperator(policy.operator);
+      if (!operator) continue;
+      const item = users.get(operator) || { operator, devices: 0, latestAt: "", latestStatus: "not requested" };
+      item.policy = String(policy.status || "").toLowerCase();
+      users.set(operator, item);
+    } catch (_error) {}
+  }
+  return Array.from(users.values()).map((item) => ({
+    ...item,
+    status: item.policy === "blocked" ? "BLOCKED" : item.policy === "removed" ? "REMOVED" : item.latestStatus.toUpperCase()
+  })).sort((a, b) => a.operator.localeCompare(b.operator));
 }
 
 async function writeAccessRecord(record) {
@@ -1702,6 +1785,48 @@ async function handleTelegramCommand(message) {
     return;
   }
 
+  if (command === "/users") {
+    if (!jarvisSheetsStatus.configured || !JARVIS_SECRET) {
+      await sendTelegramText(chatId, "❌ User management is unavailable. Check the existing JARVIS Google Sheets connection and JARVIS_SECRET in Render.");
+      return;
+    }
+    const users = await listManagedAccessUsers();
+    const lines = users.length
+      ? users.slice(0, 45).map((user) => "• " + user.operator + " — " + user.status + " — " + user.devices + " device(s)" +
+          (user.latestAt ? " — " + new Date(user.latestAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : ""))
+      : ["No login users have requested access yet."];
+    await sendTelegramText(chatId, "🔐 STARK QR • LOGIN USERS\n\n" + lines.join("\n") +
+      (users.length > 45 ? "\n\nShowing first 45 of " + users.length + " users." : "") +
+      "\n\nCommands: /logout NAME • /block NAME • /unblock NAME • /remove NAME");
+    return;
+  }
+
+  if (["/block", "/unblock", "/remove", "/logout"].includes(command)) {
+    if (!jarvisSheetsStatus.configured || !JARVIS_SECRET) {
+      await sendTelegramText(chatId, "❌ User management is unavailable. Check the existing JARVIS Google Sheets connection and JARVIS_SECRET in Render.");
+      return;
+    }
+    const operator = normalizeAccessOperator(rawText.includes(" ") ? rawText.slice(rawText.indexOf(" ") + 1) : "");
+    if (!operator || operator.length < 2) {
+      await sendTelegramText(chatId, "Usage: " + command + " OPERATOR NAME\nExample: " + command + " SAVYA");
+      return;
+    }
+    if (command === "/logout") {
+      const revoked = await revokeAccessOperatorDevices(operator, fromId);
+      await sendTelegramText(chatId, "🚪 " + operator + " has been logged out of all registered browser sessions (" + revoked + " approval record(s) revoked). Their account remains active. They can log in again by submitting a new request and receiving fresh Telegram approval.");
+      return;
+    }
+    const status = command === "/block" ? "blocked" : command === "/remove" ? "removed" : "active";
+    await writeAccessOperatorPolicy(operator, status, fromId);
+    const response = command === "/block"
+      ? "⛔ " + operator + " is blocked. Existing approved sessions will fail their next access check, and new login requests will be denied."
+      : command === "/remove"
+      ? "🗑 " + operator + " has been removed from active access. Login requests and existing sessions are denied until an admin unblocks them."
+      : "✅ " + operator + " is unblocked. They must submit a fresh login request and receive Telegram approval.";
+    await sendTelegramText(chatId, response);
+    return;
+  }
+
   if (command === "/help") {
     await sendTelegramText(chatId, [
       "R&R TEAM • TELEGRAM COMMAND CENTRE",
@@ -1714,6 +1839,11 @@ async function handleTelegramCommand(message) {
       "/health — Render and dashboard health",
       "/activity — Live operator activity and idle status",
       "/savya message — Send a floating message to SAVYA in STARK QR",
+      "/users — List STARK QR login users and access status",
+      "/block NAME — Block an operator from logging in",
+      "/unblock NAME — Restore an operator's ability to request access",
+      "/logout NAME — Log out all active browser sessions; account can request access again",
+      "/remove NAME — Revoke an operator's access",
       "/monitor — Monitoring thresholds and last scan status",
       "/setidle 15 — Set no-scanning alert threshold",
       "/seterrors 3 10 — Set repeated-error threshold and window",
@@ -2189,6 +2319,10 @@ app.post("/api/access/request", async (req, res) => {
   }
 
   try {
+    const policy = await readAccessOperatorPolicy(operator);
+    if (policy && ["blocked", "removed"].includes(String(policy.status).toLowerCase())) {
+      return res.status(403).json({ success: false, status: policy.status, error: "This operator's STARK QR access is " + policy.status + ". Contact a Telegram administrator." });
+    }
     const deviceHash = accessDeviceHash(deviceId, operator);
 
     // Every explicit login creates a new approval request, even when this
@@ -2224,6 +2358,10 @@ app.post("/api/access/status", async (req, res) => {
     return res.status(400).json({ success: false, error: "Invalid operator or browser device ID." });
   }
   try {
+    const policy = await readAccessOperatorPolicy(operator);
+    if (policy && ["blocked", "removed"].includes(String(policy.status).toLowerCase())) {
+      return res.json({ success: true, status: policy.status, approved: false });
+    }
     const record = await readAccessRecord(accessDeviceHash(deviceId, operator));
     if (!record || record.operator !== operator) return res.json({ success: true, status: "not_requested", approved: false });
     return res.json({ success: true, status: record.status, approved: record.status === "approved" });
@@ -2249,6 +2387,10 @@ app.post("/api/access/verify", async (req, res) => {
     return res.status(400).json({ success: false, approved: false, error: "Invalid verification details." });
   }
   try {
+    const policy = await readAccessOperatorPolicy(operator);
+    if (policy && ["blocked", "removed"].includes(String(policy.status).toLowerCase())) {
+      return res.json({ success: true, approved: false, status: policy.status });
+    }
     const record = await readAccessRecord(accessDeviceHash(deviceId, operator));
     const approved = Boolean(record && record.operator === operator && record.status === "approved");
     return res.json({ success: true, approved, status: record?.status || "not_requested" });
@@ -2428,6 +2570,11 @@ async function configureTelegramWebhook() {
           { command: "health", description: "Check system health" },
           { command: "activity", description: "Live operator activity" },
           { command: "savya", description: "Send a private floating message to SAVYA" },
+          { command: "users", description: "List STARK QR login users" },
+          { command: "block", description: "Block a STARK QR operator" },
+          { command: "unblock", description: "Unblock a STARK QR operator" },
+          { command: "remove", description: "Revoke a STARK QR operator's access" },
+          { command: "logout", description: "Log out all browser sessions for an operator" },
           { command: "monitor", description: "Monitoring configuration/status" },
           { command: "setidle", description: "Set inactivity alert minutes" },
           { command: "seterrors", description: "Set repeated error threshold" },
