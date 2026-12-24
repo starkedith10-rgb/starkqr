@@ -1681,12 +1681,6 @@ function startJarvisDashboardMonitor(operator) {
         }
     },30000);
 
-    // STARK receives the dedicated command dashboard; all other operators keep the existing dashboard.
-    if(String(user || "").trim().toUpperCase() === "STARK"){
-        window.location.replace("stark-dashboard.html");
-        return;
-    }
-
     startJarvisDashboardMonitor(user);
 
 
