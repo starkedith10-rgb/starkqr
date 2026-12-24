@@ -21,6 +21,7 @@ No new secret is required if the existing JARVIS and Telegram integration is alr
 - BOT_TOKEN — Telegram bot token.
 - TELEGRAM_ADMIN_IDS — comma-separated numeric Telegram user IDs allowed to approve.
 - TELEGRAM_WEBHOOK_SECRET — existing Telegram webhook secret.
+- ALLOWED_ORIGIN — include the exact deployed website origin if it uses a custom domain not already allowed by server.js.
 
 The existing JARVIS spreadsheet must contain its Settings tab. The current JARVIS Apps Script settings handler stores one key/value record per device. Each JSON value is kept below the existing 500-character setting limit.
 
