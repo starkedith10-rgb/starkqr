@@ -1,2 +1,17 @@
 [build]
   functions = "netlify/functions"
+# Revalidate app pages and updater assets so browsers do not retain old deployments.
+[[headers]]
+  for = "/*.html"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+[[headers]]
+  for = "/auto-update.js"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+[[headers]]
+  for = "/.netlify/functions/version"
+  [headers.values]
+    Cache-Control = "no-store, no-cache, must-revalidate"
