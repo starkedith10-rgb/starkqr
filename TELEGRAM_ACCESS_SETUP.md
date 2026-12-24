@@ -1,16 +1,22 @@
 # STARK QR — Telegram device-bound access approval
 
-This feature makes Telegram the approval channel for each operator on each STARK QR browser profile. A shared workstation can therefore have multiple separately approved operators.
+This website update adds Telegram approval for each operator on each STARK QR browser profile. A shared workstation can therefore have multiple separately approved operators.
 
-## Flow
+## Website flow
 
 1. An operator enters their username on login.html.
 2. The browser creates and stores a random profile ID in localStorage.
-3. Render records a pending request in the existing JARVIS Google Sheets Settings tab.
-4. The configured Telegram administrators receive an inline APPROVE / REJECT message.
+3. The Render API records a pending request in the existing JARVIS Google Sheets Settings tab.
+4. Configured Telegram administrators receive an inline APPROVE / REJECT message.
 5. The login page polls the access API and proceeds only after approval.
-6. The dashboard and protected static pages re-check approval every 30 seconds.
-7. The Google Apps Script scanner backend must also enforce the server-to-server check before serving scanner pages or dashboard data.
+6. The dashboard and protected static website pages re-check approval every 30 seconds.
+7. The website sends the operator and browser profile ID with scanner/dashboard requests where supported.
+
+## Scope of this update
+
+This change updates the website repository and its Render backend only. It does not edit, replace, or redeploy the Google Apps Script Code.gs.
+
+Until a separate Apps Script update is requested and completed, direct access to Apps Script scanner URLs or dashboard endpoints is not protected by this website-side approval guard. The website login/dashboard checks are active only for traffic passing through the website.
 
 ## Existing Render settings reused
 
@@ -23,27 +29,14 @@ No new secret is required if the existing JARVIS and Telegram integration is alr
 - TELEGRAM_WEBHOOK_SECRET — existing Telegram webhook secret.
 - ALLOWED_ORIGIN — include the exact deployed website origin if it uses a custom domain not already allowed by server.js.
 
-The existing JARVIS spreadsheet must contain its Settings tab. The current JARVIS Apps Script settings handler stores one key/value record per device. Each JSON value is kept below the existing 500-character setting limit.
+The existing JARVIS spreadsheet must contain its Settings tab. The website backend uses the existing JARVIS settings handler to store device approval records.
 
-## Required Google Apps Script integration
-
-The file TELEGRAM_ACCESS_APPS_SCRIPT_PATCH.gs contains the helper functions and the exact doGet(e) integration block. Add it to the currently deployed STARK QR Code.gs, then deploy a new Apps Script web-app version.
-
-Do not replace the existing Code.gs with the patch. The current repository/library copies of Code.gs are older than the user's latest scanner backend, so the patch is deliberately separate.
-
-The Apps Script doGet(e) gate must protect:
-- page=scanner, page=r2w-scanner, page=srn-scanner
-- action=dashboard, action=r2w-dashboard, action=srn-dashboard
-- action=r2w-completed-export
-
-The dashboard now passes user and deviceId to those requests, and scanner launch URLs also carry the browser profile ID.
-
-## Verification
+## Website verification
 
 - Render endpoints: /api/access/request, /api/access/status, /api/access/verify.
 - /api/access/verify is server-to-server only and requires x-jarvis-secret.
-- Telegram webhook now subscribes to both message and callback_query.
-- Static protected pages load access-guard.js.
+- Telegram webhook subscribes to both message and callback_query.
+- Protected static website pages load access-guard.js.
 
 ## Device binding note
 
