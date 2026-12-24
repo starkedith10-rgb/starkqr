@@ -1486,6 +1486,7 @@ async function answerJarvisQuestion(chatId, fromId, question, options = {}) {
    Durable records are stored in the existing JARVIS Settings tab.
 ========================================================= */
 const ACCESS_REQUEST_RATE = new Map();
+const ACCESS_RECORD_CACHE = new Map();
 
 function accessDeviceHash(deviceId) {
   if (!JARVIS_SECRET) throw new Error("JARVIS_SECRET is not configured");
@@ -1502,10 +1503,16 @@ async function readAccessSettings() {
 }
 
 async function readAccessRecord(deviceHash) {
+  const cached = ACCESS_RECORD_CACHE.get(deviceHash);
+  if (cached && cached.expiresAt > Date.now()) return cached.record;
   const settings = await readAccessSettings();
   const raw = settings[accessSettingName(deviceHash)]?.value || "";
-  if (!raw) return null;
-  try { return JSON.parse(raw); } catch (_error) { return null; }
+  let record = null;
+  if (raw) {
+    try { record = JSON.parse(raw); } catch (_error) { record = null; }
+  }
+  ACCESS_RECORD_CACHE.set(deviceHash, { record, expiresAt: Date.now() + 4000 });
+  return record;
 }
 
 async function writeAccessRecord(record) {
@@ -1513,6 +1520,7 @@ async function writeAccessRecord(record) {
     setting: accessSettingName(record.deviceHash),
     value: JSON.stringify(record)
   });
+  ACCESS_RECORD_CACHE.delete(record.deviceHash);
 }
 
 function normalizeAccessOperator(value) {
@@ -2236,8 +2244,10 @@ app.post("/api/access/status", async (req, res) => {
 app.post("/api/access/verify", async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   const supplied = String(req.headers["x-jarvis-secret"] || "");
-  if (!JARVIS_SECRET || supplied.length !== JARVIS_SECRET.length ||
-      !timingSafeEqual(Buffer.from(supplied), Buffer.from(JARVIS_SECRET))) {
+  const suppliedBuffer = Buffer.from(supplied);
+  const expectedBuffer = Buffer.from(JARVIS_SECRET || "");
+  if (!JARVIS_SECRET || suppliedBuffer.length !== expectedBuffer.length ||
+      !timingSafeEqual(suppliedBuffer, expectedBuffer)) {
     return res.status(401).json({ success: false, approved: false, error: "Unauthorized verification request." });
   }
   const operator = normalizeAccessOperator(req.body?.operator);
