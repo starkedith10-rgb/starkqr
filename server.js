@@ -1806,9 +1806,9 @@ async function handleTelegramCommand(message) {
       await sendTelegramText(chatId, "❌ User management is unavailable. Check the existing JARVIS Google Sheets connection and JARVIS_SECRET in Render.");
       return;
     }
-    const operator = normalizeAccessOperator(rawText.replace(/^\\/\\w+(?:@\\w+)?\\s*/i, ""));
+    const operator = normalizeAccessOperator(rawText.replace(/^\\S+\\s*/i, ""));
     if (!operator || operator.length < 2) {
-      await sendTelegramText(chatId, "Usage: " + command + " OPERATOR NAME\\nExample: " + command + " SAVYA");
+      await sendTelegramText(chatId, "Usage: " + command + " OPERATOR NAME\nExample: " + command + " SAVYA");
       return;
     }
     if (command === "/logout") {
