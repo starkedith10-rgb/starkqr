@@ -1488,9 +1488,10 @@ async function answerJarvisQuestion(chatId, fromId, question, options = {}) {
 const ACCESS_REQUEST_RATE = new Map();
 const ACCESS_RECORD_CACHE = new Map();
 
-function accessDeviceHash(deviceId) {
+function accessDeviceHash(deviceId, operator) {
   if (!JARVIS_SECRET) throw new Error("JARVIS_SECRET is not configured");
-  return createHmac("sha256", JARVIS_SECRET).update(String(deviceId)).digest("hex");
+  const identity = String(deviceId) + "|" + normalizeAccessOperator(operator);
+  return createHmac("sha256", JARVIS_SECRET).update(identity).digest("hex");
 }
 
 function accessSettingName(deviceHash) {
@@ -2188,11 +2189,8 @@ app.post("/api/access/request", async (req, res) => {
   }
 
   try {
-    const deviceHash = accessDeviceHash(deviceId);
+    const deviceHash = accessDeviceHash(deviceId, operator);
     const existing = await readAccessRecord(deviceHash);
-    if (existing && existing.operator !== operator) {
-      return res.status(409).json({ success: false, error: "This browser profile is already registered to a different operator. Contact the administrator." });
-    }
     if (existing?.status === "approved") {
       return res.json({ success: true, status: "approved", message: "This browser profile is already approved." });
     }
@@ -2231,7 +2229,7 @@ app.post("/api/access/status", async (req, res) => {
     return res.status(400).json({ success: false, error: "Invalid operator or browser device ID." });
   }
   try {
-    const record = await readAccessRecord(accessDeviceHash(deviceId));
+    const record = await readAccessRecord(accessDeviceHash(deviceId, operator));
     if (!record || record.operator !== operator) return res.json({ success: true, status: "not_requested", approved: false });
     return res.json({ success: true, status: record.status, approved: record.status === "approved" });
   } catch (error) {
