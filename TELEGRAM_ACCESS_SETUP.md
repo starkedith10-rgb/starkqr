@@ -1,6 +1,6 @@
 # STARK QR — Telegram device-bound access approval
 
-This feature makes Telegram the approval channel for new STARK QR browser profiles.
+This feature makes Telegram the approval channel for each operator on each STARK QR browser profile. A shared workstation can therefore have multiple separately approved operators.
 
 ## Flow
 
@@ -47,4 +47,4 @@ The dashboard now passes user and deviceId to those requests, and scanner launch
 
 ## Device binding note
 
-This binds approval to a browser profile's random local-storage ID, not to immutable hardware identity. Clearing browser storage or using another browser/device creates a new request. A user who manually copies the profile ID could transfer it; do not share scanner URLs because they contain that ID.
+This binds approval to an operator plus a browser profile's random local-storage ID, not to immutable hardware identity. Clearing browser storage or using another browser/device creates a new request. A user who manually copies the profile ID could transfer it; do not share scanner URLs because they contain that ID.
