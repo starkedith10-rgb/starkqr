@@ -1681,12 +1681,7 @@ function startJarvisDashboardMonitor(operator) {
         }
     },30000);
 
-    // Keep the PR #18 command dashboard design for STARK only.
-    if(String(user || "").trim().toUpperCase() === "STARK"){
-        window.location.replace("stark-dashboard.html");
-        return;
-    }
-
+    // STARK uses the standard main dashboard like every other operator.
     startJarvisDashboardMonitor(user);
 
 
