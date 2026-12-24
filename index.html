@@ -1598,6 +1598,44 @@ function startJarvisDashboardMonitor(operator) {
         return;
     }
 
+    const deviceId = localStorage.getItem("stark_access_device_id") || "";
+    if(!deviceId || sessionStorage.getItem("wms_device_id") !== deviceId){
+        sessionStorage.removeItem("wms_user");
+        sessionStorage.removeItem("wms_device_id");
+        window.location.replace("login.html");
+        return;
+    }
+
+    async function verifyStarkAccess(){
+        const response = await fetch("https://starkqr-oq7x.onrender.com/api/access/status",{
+            method:"POST",mode:"cors",headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({operator:user,deviceId})
+        });
+        const data = await response.json();
+        return Boolean(response.ok && data.success && data.approved);
+    }
+
+    try{
+        if(!(await verifyStarkAccess())) throw new Error("This browser profile is not approved.");
+    }catch(error){
+        sessionStorage.removeItem("wms_user");
+        sessionStorage.removeItem("wms_device_id");
+        alert("STARK QR access is not approved or has been revoked. Please request approval again.");
+        window.location.replace("login.html");
+        return;
+    }
+
+    window.setInterval(async()=>{
+        try{
+            if(!(await verifyStarkAccess())) throw new Error("Access revoked");
+        }catch(error){
+            sessionStorage.removeItem("wms_user");
+            sessionStorage.removeItem("wms_device_id");
+            alert("STARK QR access has been revoked.");
+            window.location.replace("login.html");
+        }
+    },30000);
+
     startJarvisDashboardMonitor(user);
 
 
@@ -2116,10 +2154,12 @@ function openScanner(moduleName="w2r"){
         return;
     }
 
+    const deviceId = localStorage.getItem("stark_access_device_id") || "";
     const scannerURL =
         SCANNER_WEB_APP_URL +
         "?page=" + encodeURIComponent(config.scannerPage) +
-        "&user=" + encodeURIComponent(user);
+        "&user=" + encodeURIComponent(user) +
+        "&deviceId=" + encodeURIComponent(deviceId);
 
     window.open(scannerURL,"_blank");
 }
@@ -2157,9 +2197,13 @@ async function loadDashboard(){
 
     try{
 
+        const accessUser = sessionStorage.getItem("wms_user") || "";
+        const accessDeviceId = localStorage.getItem("stark_access_device_id") || "";
         const url =
             SCANNER_WEB_APP_URL +
             "?action=" + encodeURIComponent(config.action) +
+            "&user=" + encodeURIComponent(accessUser) +
+            "&deviceId=" + encodeURIComponent(accessDeviceId) +
             "&nocache=" + Date.now();
 
         const response = await fetch(url,{
@@ -2388,8 +2432,12 @@ async function downloadCompletedLR(lrNumber, button){
             button.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Preparing...';
         }
 
+        const accessUser = sessionStorage.getItem("wms_user") || "";
+        const accessDeviceId = localStorage.getItem("stark_access_device_id") || "";
         const url = SCANNER_WEB_APP_URL +
             "?action=r2w-completed-export&lr=" + encodeURIComponent(lrNumber) +
+            "&user=" + encodeURIComponent(accessUser) +
+            "&deviceId=" + encodeURIComponent(accessDeviceId) +
             "&nocache=" + Date.now();
 
         const response = await fetch(url,{method:"GET",cache:"no-store"});

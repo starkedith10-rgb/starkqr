@@ -1,6 +1,6 @@
 import express from "express";
 import sharp from "sharp";
-import { timingSafeEqual, createHmac } from "node:crypto";
+import { timingSafeEqual, createHmac, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { detectJarvisLanguage, normalizeJarvisLanguageText, localizeJarvisReply, jarvisSmallTalk } from "./jarvis-language.js";
 const app = express();
@@ -1479,6 +1479,174 @@ async function answerJarvisQuestion(chatId, fromId, question, options = {}) {
   await sendJarvisReply(chatId, answer, language, Boolean(options.voiceReply));
 }
 
+
+
+/* =========================================================
+   STARK QR TELEGRAM DEVICE-BOUND ACCESS APPROVAL
+   Durable records are stored in the existing JARVIS Settings tab.
+========================================================= */
+const ACCESS_REQUEST_RATE = new Map();
+const ACCESS_RECORD_CACHE = new Map();
+
+function accessDeviceHash(deviceId, operator) {
+  if (!JARVIS_SECRET) throw new Error("JARVIS_SECRET is not configured");
+  const identity = String(deviceId) + "|" + normalizeAccessOperator(operator);
+  return createHmac("sha256", JARVIS_SECRET).update(identity).digest("hex");
+}
+
+function accessSettingName(deviceHash) {
+  return "STARK_ACCESS_DEVICE_" + deviceHash;
+}
+
+async function readAccessSettings() {
+  const result = await postJarvisSheets("read", { view: "settings" });
+  return result.settings || {};
+}
+
+async function readAccessRecord(deviceHash) {
+  const cached = ACCESS_RECORD_CACHE.get(deviceHash);
+  if (cached && cached.expiresAt > Date.now()) return cached.record;
+  const settings = await readAccessSettings();
+  const raw = settings[accessSettingName(deviceHash)]?.value || "";
+  let record = null;
+  if (raw) {
+    try { record = JSON.parse(raw); } catch (_error) { record = null; }
+  }
+  ACCESS_RECORD_CACHE.set(deviceHash, { record, expiresAt: Date.now() + 4000 });
+  return record;
+}
+
+async function writeAccessRecord(record) {
+  await postJarvisSheets("setting", {
+    setting: accessSettingName(record.deviceHash),
+    value: JSON.stringify(record)
+  });
+  ACCESS_RECORD_CACHE.delete(record.deviceHash);
+}
+
+function normalizeAccessOperator(value) {
+  return String(value || "").trim().replace(/\s+/g, " ").toUpperCase().slice(0, 40);
+}
+
+function validAccessDeviceId(value) {
+  return /^[A-Za-z0-9-]{32,64}$/.test(String(value || ""));
+}
+
+async function sendAccessApprovalRequest(record) {
+  if (!BOT_TOKEN || TELEGRAM_ADMIN_IDS.size === 0) {
+    throw new Error("Telegram bot or TELEGRAM_ADMIN_IDS is not configured");
+  }
+  const text = [
+    "🔐 STARK QR • NEW ACCESS REQUEST",
+    "",
+    "Operator: " + record.operator,
+    "Request ID: " + record.requestId.slice(0, 8).toUpperCase(),
+    "Device: New browser profile",
+    "Requested: " + new Date(record.createdAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
+    "",
+    "Approve only if you recognize this operator."
+  ].join("\n");
+  const reply_markup = {
+    inline_keyboard: [[
+      { text: "✅ APPROVE", callback_data: "stark_access|approve|" + record.requestId },
+      { text: "❌ REJECT", callback_data: "stark_access|reject|" + record.requestId }
+    ]]
+  };
+  const failures = [];
+  for (const adminId of TELEGRAM_ADMIN_IDS) {
+    try {
+      const response = await fetch("https://api.telegram.org/bot" + BOT_TOKEN + "/sendMessage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: adminId, text, reply_markup }),
+        signal: AbortSignal.timeout(12000)
+      });
+      const data = await response.json();
+      if (!response.ok || !data.ok) throw new Error(data.description || "Telegram send failed");
+    } catch (error) {
+      failures.push(String(error.message || error));
+    }
+  }
+  if (failures.length === TELEGRAM_ADMIN_IDS.size) {
+    throw new Error("Could not notify any Telegram administrator: " + failures[0]);
+  }
+}
+
+async function handleAccessApprovalCallback(callback) {
+  const fromId = callback?.from?.id;
+  const chatId = callback?.message?.chat?.id;
+  const callbackId = callback?.id;
+  const data = String(callback?.data || "");
+  if (!callbackId) return;
+
+  if (!TELEGRAM_ADMIN_IDS.has(String(fromId)) || callback?.message?.chat?.type !== "private") {
+    await fetch("https://api.telegram.org/bot" + BOT_TOKEN + "/answerCallbackQuery", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ callback_query_id: callbackId, text: "Not authorized.", show_alert: true })
+    });
+    return;
+  }
+
+  const parts = data.split("|");
+  if (parts.length !== 3 || parts[0] !== "stark_access" || !["approve", "reject"].includes(parts[1])) return;
+  const decision = parts[1] === "approve" ? "approved" : "rejected";
+  const requestId = parts[2];
+
+  try {
+    const settings = await readAccessSettings();
+    let record = null;
+    for (const item of Object.values(settings)) {
+      if (!item?.value) continue;
+      try {
+        const candidate = JSON.parse(item.value);
+        if (candidate.requestId === requestId) { record = candidate; break; }
+      } catch (_error) {}
+    }
+
+    if (!record) throw new Error("This access request no longer exists.");
+    if (record.status !== "pending") {
+      await fetch("https://api.telegram.org/bot" + BOT_TOKEN + "/answerCallbackQuery", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ callback_query_id: callbackId, text: "Already " + record.status + ".", show_alert: true })
+      });
+      return;
+    }
+
+    record.status = decision;
+    record.decidedAt = new Date().toISOString();
+    record.decidedBy = String(fromId);
+    await writeAccessRecord(record);
+
+    const finalText = [
+      decision === "approved" ? "✅ ACCESS APPROVED" : "❌ ACCESS REJECTED",
+      "",
+      "Operator: " + record.operator,
+      "Request ID: " + requestId.slice(0, 8).toUpperCase(),
+      "Device-bound approval: " + (decision === "approved" ? "Active on requesting browser profile" : "Not authorized")
+    ].join("\n");
+
+    await fetch("https://api.telegram.org/bot" + BOT_TOKEN + "/editMessageText", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, message_id: callback.message.message_id, text: finalText })
+    });
+    await fetch("https://api.telegram.org/bot" + BOT_TOKEN + "/answerCallbackQuery", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ callback_query_id: callbackId, text: "Access " + decision + "." })
+    });
+  } catch (error) {
+    await fetch("https://api.telegram.org/bot" + BOT_TOKEN + "/answerCallbackQuery", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ callback_query_id: callbackId, text: String(error.message || error).slice(0, 180), show_alert: true })
+    });
+  }
+}
+
+
 async function handleTelegramCommand(message) {
   const chatId = message && message.chat && message.chat.id;
   const fromId = message && message.from && message.from.id;
@@ -1994,6 +2162,108 @@ app.get("/healthz", (_req, res) => {
   });
 });
 
+
+
+/* =========================================================
+   STARK QR ACCESS REQUEST / STATUS / SERVER VERIFICATION
+========================================================= */
+app.post("/api/access/request", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const now = Date.now();
+  const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
+  const recent = (ACCESS_REQUEST_RATE.get(ip) || []).filter((time) => now - time < 60000);
+  if (recent.length >= 8) return res.status(429).json({ success: false, error: "Too many access requests. Try again later." });
+  recent.push(now);
+  ACCESS_REQUEST_RATE.set(ip, recent);
+
+  const operator = normalizeAccessOperator(req.body?.operator);
+  const deviceId = String(req.body?.deviceId || "");
+  if (!operator || !validAccessDeviceId(deviceId)) {
+    return res.status(400).json({ success: false, error: "A valid operator name and browser device ID are required." });
+  }
+  if (!jarvisSheetsStatus.configured || !JARVIS_SECRET) {
+    return res.status(503).json({ success: false, error: "Access approval storage is not configured. Check JARVIS Google Sheets connection." });
+  }
+  if (!BOT_TOKEN || TELEGRAM_ADMIN_IDS.size === 0) {
+    return res.status(503).json({ success: false, error: "Telegram administrators are not configured." });
+  }
+
+  try {
+    const deviceHash = accessDeviceHash(deviceId, operator);
+    const existing = await readAccessRecord(deviceHash);
+    if (existing?.status === "approved") {
+      return res.json({ success: true, status: "approved", message: "This browser profile is already approved." });
+    }
+    if (existing?.status === "pending") {
+      return res.json({ success: true, status: "pending", message: "Your request is already waiting for Telegram approval." });
+    }
+
+    const record = {
+      requestId: randomUUID(),
+      deviceHash,
+      operator,
+      status: "pending",
+      createdAt: new Date().toISOString(),
+      decidedAt: null,
+      decidedBy: null
+    };
+    await writeAccessRecord(record);
+    try {
+      await sendAccessApprovalRequest(record);
+    } catch (notifyError) {
+      console.error("STARK QR access notification error:", notifyError.message);
+      return res.status(502).json({ success: false, error: "Request was saved, but Telegram notification failed. Contact the administrator." });
+    }
+    return res.json({ success: true, status: "pending", message: "Request sent to the STARK QR administrator on Telegram." });
+  } catch (error) {
+    console.error("STARK QR access request error:", error.message);
+    return res.status(502).json({ success: false, error: "Unable to submit access request. " + String(error.message || error).slice(0, 160) });
+  }
+});
+
+app.post("/api/access/status", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const operator = normalizeAccessOperator(req.body?.operator);
+  const deviceId = String(req.body?.deviceId || "");
+  if (!operator || !validAccessDeviceId(deviceId)) {
+    return res.status(400).json({ success: false, error: "Invalid operator or browser device ID." });
+  }
+  try {
+    const record = await readAccessRecord(accessDeviceHash(deviceId, operator));
+    if (!record || record.operator !== operator) return res.json({ success: true, status: "not_requested", approved: false });
+    return res.json({ success: true, status: record.status, approved: record.status === "approved" });
+  } catch (error) {
+    console.error("STARK QR access status error:", error.message);
+    return res.status(502).json({ success: false, error: "Access status is temporarily unavailable." });
+  }
+});
+
+// Server-to-server check used by the Google Apps Script scanner backend.
+app.post("/api/access/verify", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const supplied = String(req.headers["x-jarvis-secret"] || "");
+  const suppliedBuffer = Buffer.from(supplied);
+  const expectedBuffer = Buffer.from(JARVIS_SECRET || "");
+  if (!JARVIS_SECRET || suppliedBuffer.length !== expectedBuffer.length ||
+      !timingSafeEqual(suppliedBuffer, expectedBuffer)) {
+    return res.status(401).json({ success: false, approved: false, error: "Unauthorized verification request." });
+  }
+  const operator = normalizeAccessOperator(req.body?.operator);
+  const deviceId = String(req.body?.deviceId || "");
+  if (!operator || !validAccessDeviceId(deviceId)) {
+    return res.status(400).json({ success: false, approved: false, error: "Invalid verification details." });
+  }
+  try {
+    const record = await readAccessRecord(accessDeviceHash(deviceId, operator));
+    const approved = Boolean(record && record.operator === operator && record.status === "approved");
+    return res.json({ success: true, approved, status: record?.status || "not_requested" });
+  } catch (error) {
+    console.error("STARK QR access verification error:", error.message);
+    return res.status(502).json({ success: false, approved: false, error: "Verification unavailable." });
+  }
+});
+
+
 // Low-sensitivity scanner presence telemetry. Never accepts or stores serial-number values.
 const presenceRate = new Map();
 app.post("/api/monitor/logout", async (req, res) => {
@@ -2118,7 +2388,8 @@ app.post("/api/telegram/webhook", async (req, res) => {
   }
   res.sendStatus(200);
   try {
-    if (req.body && req.body.message) await handleTelegramCommand(req.body.message);
+    if (req.body && req.body.callback_query) await handleAccessApprovalCallback(req.body.callback_query);
+    else if (req.body && req.body.message) await handleTelegramCommand(req.body.message);
   } catch (error) {
     console.error("Telegram command error:", error.message);
     const chatId = req.body && req.body.message && req.body.message.chat && req.body.message.chat.id;
@@ -2143,7 +2414,7 @@ async function configureTelegramWebhook() {
       body: JSON.stringify({
         url: webhookUrl,
         secret_token: TELEGRAM_WEBHOOK_SECRET,
-        allowed_updates: ["message"]
+        allowed_updates: ["message", "callback_query"]
       })
     });
     const data = await response.json();
