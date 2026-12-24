@@ -1532,6 +1532,23 @@ async function readAccessOperatorPolicy(operator, settings = null) {
 
 async function writeAccessOperatorPolicy(operator, status, adminId) {
   const normalized = normalizeAccessOperator(operator);
+  // When unblocking, revoke old device approvals so the operator must obtain a fresh Telegram approval.
+  if (status === "active") {
+    const settings = await readAccessSettings();
+    for (const [key, setting] of Object.entries(settings)) {
+      if (!key.startsWith("STARK_ACCESS_DEVICE_") || !setting?.value) continue;
+      try {
+        const record = JSON.parse(setting.value);
+        if (normalizeAccessOperator(record.operator) !== normalized) continue;
+        record.status = "revoked";
+        record.decidedAt = new Date().toISOString();
+        record.decidedBy = String(adminId);
+        await postJarvisSheets("setting", { setting: key, value: JSON.stringify(record) });
+      } catch (error) {
+        console.error("Unable to revoke old STARK QR device approval:", String(error.message || error).slice(0, 160));
+      }
+    }
+  }
   await postJarvisSheets("setting", {
     setting: accessOperatorSettingName(normalized),
     value: JSON.stringify({ operator: normalized, status, updatedAt: new Date().toISOString(), updatedBy: String(adminId) })
