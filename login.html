@@ -710,8 +710,7 @@ input:focus{
       Please enter your username.
     </div>
 
-    <div id="accessStatus" style="display:none;margin-top:12px;padding:10px;border:1px solid rgba(0,190,255,.35);background:rgba(0,90,150,.12);color:#8eeaff;font-size:12px;line-height:1.5;text-align:center;">
-    </div>
+    <div id="accessStatus" style="display:none;margin-top:12px;padding:10px;border:1px solid rgba(0,190,255,.35);background:rgba(0,90,150,.12);color:#8eeaff;font-size:12px;line-height:1.5;text-align:center;"></div>
 
   </div>
 
@@ -759,106 +758,57 @@ function handleEnter(event){
 ========================================================= */
 
 const STARK_ACCESS_API = "https://starkqr-oq7x.onrender.com";
-
 function getStarkDeviceId(){
   let id = localStorage.getItem("stark_access_device_id") || "";
   if(!/^[A-Za-z0-9-]{32,64}$/.test(id)){
-    id = (window.crypto && crypto.randomUUID)
-      ? crypto.randomUUID()
+    id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
       : Array.from(crypto.getRandomValues(new Uint8Array(24))).map(v=>v.toString(16).padStart(2,"0")).join("");
     localStorage.setItem("stark_access_device_id",id);
   }
   return id;
 }
-
-function waitForAccess(ms){
-  return new Promise(resolve=>setTimeout(resolve,ms));
-}
-
+function waitForAccess(ms){ return new Promise(resolve=>setTimeout(resolve,ms)); }
 async function login(){
-  const usernameInput = document.getElementById("username");
-  const loginBtn = document.getElementById("loginBtn");
-  const loading = document.getElementById("loading");
-  const errorMessage = document.getElementById("errorMessage");
-  const accessStatus = document.getElementById("accessStatus");
-  const user = usernameInput.value.trim().replace(/\s+/g," ").toUpperCase();
-
-  if(!user){
-    errorMessage.textContent = "Please enter your username.";
-    errorMessage.style.display = "block";
-    usernameInput.focus();
-    return;
-  }
-
-  errorMessage.style.display = "none";
-  accessStatus.style.display = "block";
-  accessStatus.textContent = "CONTACTING STARK ACCESS CONTROL...";
-  loginBtn.disabled = true;
-  loginBtn.style.opacity = ".6";
-  loading.style.display = "block";
-  loading.textContent = "SENDING ACCESS REQUEST...";
-
-  const deviceId = getStarkDeviceId();
-
+  const usernameInput=document.getElementById("username");
+  const loginBtn=document.getElementById("loginBtn");
+  const loading=document.getElementById("loading");
+  const errorMessage=document.getElementById("errorMessage");
+  const accessStatus=document.getElementById("accessStatus");
+  const user=usernameInput.value.trim().replace(/\s+/g," ").toUpperCase();
+  if(!user){ errorMessage.textContent="Please enter your username."; errorMessage.style.display="block"; usernameInput.focus(); return; }
+  errorMessage.style.display="none"; accessStatus.style.display="block";
+  accessStatus.textContent="CONTACTING STARK ACCESS CONTROL...";
+  loginBtn.disabled=true; loginBtn.style.opacity=".6"; loading.style.display="block";
+  loading.textContent="SENDING ACCESS REQUEST...";
+  const deviceId=getStarkDeviceId();
   function completeLogin(){
     sessionStorage.setItem("wms_user",user);
     sessionStorage.setItem("wms_device_id",deviceId);
-    accessStatus.textContent = "ACCESS APPROVED. OPENING STARK QR...";
+    accessStatus.textContent="ACCESS APPROVED. OPENING STARK QR...";
     window.location.replace("index.html");
   }
-
   try{
-    const requestResponse = await fetch(STARK_ACCESS_API + "/api/access/request",{
-      method:"POST",mode:"cors",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({operator:user,deviceId})
-    });
-    const requestData = await requestResponse.json();
-    if(!requestResponse.ok || !requestData.success){
-      throw new Error(requestData.error || "Access request could not be submitted.");
-    }
-    if(requestData.status === "approved"){
-      completeLogin();
-      return;
-    }
-
-    accessStatus.textContent = "🔐 ACCESS REQUEST SENT TO STARK ON TELEGRAM. WAITING FOR APPROVAL...";
-    loading.textContent = "WAITING FOR TELEGRAM APPROVAL...";
-
-    for(let attempt=0;attempt<240;attempt++){
+    const rr=await fetch(STARK_ACCESS_API+"/api/access/request",{method:"POST",mode:"cors",headers:{"Content-Type":"application/json"},body:JSON.stringify({operator:user,deviceId})});
+    const rd=await rr.json();
+    if(!rr.ok||!rd.success) throw new Error(rd.error||"Access request could not be submitted.");
+    if(rd.status==="approved"){completeLogin();return;}
+    accessStatus.textContent="🔐 ACCESS REQUEST SENT TO STARK ON TELEGRAM. WAITING FOR APPROVAL...";
+    loading.textContent="WAITING FOR TELEGRAM APPROVAL...";
+    for(let i=0;i<240;i++){
       await waitForAccess(3000);
-      const statusResponse = await fetch(STARK_ACCESS_API + "/api/access/status",{
-        method:"POST",mode:"cors",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({operator:user,deviceId})
-      });
-      const statusData = await statusResponse.json();
-      if(!statusResponse.ok || !statusData.success){
-        throw new Error(statusData.error || "Unable to check approval status.");
-      }
-      if(statusData.status === "approved"){
-        completeLogin();
-        return;
-      }
-      if(statusData.status === "rejected"){
-        throw new Error("Your access request was rejected. Contact the STARK administrator.");
-      }
-      if(statusData.status === "not_requested"){
-        throw new Error("The access request could not be found. Please try again.");
-      }
-      if(attempt % 10 === 9){
-        accessStatus.textContent = "⏳ STILL WAITING FOR STARK TELEGRAM APPROVAL...";
-      }
+      const sr=await fetch(STARK_ACCESS_API+"/api/access/status",{method:"POST",mode:"cors",headers:{"Content-Type":"application/json"},body:JSON.stringify({operator:user,deviceId})});
+      const sd=await sr.json();
+      if(!sr.ok||!sd.success) throw new Error(sd.error||"Unable to check approval status.");
+      if(sd.status==="approved"){completeLogin();return;}
+      if(sd.status==="rejected") throw new Error("Your access request was rejected. Contact the STARK administrator.");
+      if(sd.status==="not_requested") throw new Error("The access request could not be found. Please try again.");
+      if(i%10===9) accessStatus.textContent="⏳ STILL WAITING FOR STARK TELEGRAM APPROVAL...";
     }
     throw new Error("Approval is still pending. You can try logging in again on this same browser later.");
   }catch(error){
-    accessStatus.style.display = "none";
-    errorMessage.textContent = String(error.message || error);
-    errorMessage.style.display = "block";
+    accessStatus.style.display="none"; errorMessage.textContent=String(error.message||error); errorMessage.style.display="block";
   }finally{
-    if(sessionStorage.getItem("wms_user") !== user){
-      loginBtn.disabled = false;
-      loginBtn.style.opacity = "1";
-      loading.style.display = "none";
-    }
+    if(sessionStorage.getItem("wms_user")!==user){loginBtn.disabled=false;loginBtn.style.opacity="1";loading.style.display="none";}
   }
 }
 
