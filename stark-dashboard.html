@@ -318,6 +318,522 @@ main{flex:1;min-width:0;padding:52px 28px 28px;background:radial-gradient(ellips
 body.stark-booting .top,body.stark-booting .layout,body.stark-booting .footer{visibility:hidden}
 .top,.layout,.footer{visibility:visible}
 </style>
+
+<style id="index-loading-screen-exact">
+/* Exact loading-screen rules copied from index.html; keep this block last to prevent dashboard CSS overrides. */
+
+
+/* STARK SOLUTIONS LOADING SCREEN — integrated from supplied design */
+#loadingScreen{position:fixed;inset:0;z-index:999999;display:flex;align-items:center;justify-content:center;overflow:auto;color:#eaf8ff;isolation:isolate;background:radial-gradient(ellipse at 50% 79%,rgba(0,139,255,.34),transparent 30%),radial-gradient(ellipse at 50% 100%,rgba(0,81,175,.28),transparent 42%),linear-gradient(180deg,#010611 0%,#031326 56%,#010712 100%)}
+
+#loadingScreen:before,#loadingScreen:after{content:"";position:absolute;pointer-events:none}
+
+#loadingScreen:before{inset:0;z-index:0;opacity:.28;background-image:linear-gradient(rgba(0,190,255,.13) 1px,transparent 1px),linear-gradient(90deg,rgba(0,190,255,.13) 1px,transparent 1px);background-size:48px 48px;-webkit-mask-image:radial-gradient(ellipse,#000 15%,transparent 78%);mask-image:radial-gradient(ellipse,#000 15%,transparent 78%)}
+
+#loadingScreen:after{left:0;right:0;bottom:12%;height:1px;background:linear-gradient(90deg,transparent,#087dff 20%,#69dfff 50%,#087dff 80%,transparent);box-shadow:0 0 22px #008cff}
+
+.scan{position:absolute;left:0;right:0;height:140px;top:-140px;pointer-events:none;z-index:1;background:linear-gradient(180deg,transparent,rgba(0,180,255,.10) 70%,rgba(120,225,255,.28));animation:scan 5s linear infinite}
+
+@keyframes scan{to{transform:translateY(calc(100vh + 140px))}}
+
+.simple-loader-card{position:relative;z-index:2;width:100%;min-height:100vh;padding:5vh 4vw;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+
+.logo-wrap{position:relative;display:block;width:fit-content;margin:0 auto 5vh;line-height:0}
+
+.loading-brand-logo{display:block;width:auto;height:auto;max-width:min(90vw,1120px);max-height:clamp(90px,20vh,220px);filter:drop-shadow(0 0 14px rgba(0,174,255,.42))}
+
+.glint{position:absolute;inset:0;pointer-events:none;visibility:hidden;background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.95) 50%,transparent 58%) no-repeat;background-size:250% 100%;background-position:100% 0;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-size:100% 100%;mask-size:100% 100%;animation:glint 3.4s ease-in-out infinite}
+
+.glint.ready{visibility:visible}
+
+@keyframes glint{0%{background-position:100% 0}45%,100%{background-position:0% 0}}
+
+.simple-status-list i{display:inline-block;width:14px;text-align:center;font-style:normal}
+
+.simple-status-list li.working i{animation:spin 1s linear infinite}
+
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.simple-loading-title{margin-top:0;font-size:clamp(16px,2vw,25px);font-weight:500;letter-spacing:2px;color:#c7f5ff}
+
+.simple-loading-title.welcome{display:flex;flex-direction:column;align-items:center;gap:8px;letter-spacing:normal;animation:welcomeIn .8s ease both}
+
+@keyframes welcomeIn{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+
+@keyframes nameGlint{0%{background-position:100% 0,0 0}50%,100%{background-position:0% 0,0 0}}
+
+.simple-progress-track{position:relative;width:min(520px,65vw);height:12px;margin:18px auto 0;padding:2px;border:1px solid rgba(0,195,255,.5);background:#06172a;overflow:hidden}
+
+.simple-progress-bar{width:0;height:100%;background:linear-gradient(90deg,#087dff,#00d9ff,#c7fbff);box-shadow:0 0 14px #00d9ff;transition:width .12s linear}
+
+.simple-progress-track:after{content:"";position:absolute;inset:2px;pointer-events:none;background:linear-gradient(90deg,transparent calc(100% - 3px),#06172a calc(100% - 3px));background-size:calc(100% / 30) 100%}
+
+.simple-progress-percent{margin-top:8px;font-size:12px;font-weight:800;color:#8edcff}
+
+.simple-status-list{list-style:none;width:min(520px,82vw);margin:16px auto 0;padding:0;display:grid;gap:5px;text-align:left}
+
+/* Checklist layout; state colors are defined once in the final state block. */
+.simple-status-list li{display:flex;align-items:center;gap:10px;font-size:clamp(10px,1.2vw,12px);font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#607d96;transition:color .3s}
+
+.simple-status-list i{display:inline-block;width:14px;text-align:center;font-style:normal}
+
+.simple-status-list span{flex:1}
+.simple-status-list b{font-weight:700;letter-spacing:1px}
+
+#loadingScreen.complete .simple-progress-bar{animation:barflash .45s ease 2}
+
+#loadingScreen.complete .loading-brand-logo{animation:logoflash .9s ease}
+
+@keyframes barflash{50%{filter:brightness(2.4)}}
+
+@keyframes logoflash{40%{filter:drop-shadow(0 0 30px rgba(90,215,255,.95)) brightness(1.6)}}
+
+#loadingScreen.gone{display:none}
+
+.door{position:fixed;inset:0;z-index:1000000;pointer-events:none;will-change:transform;transition:transform 1.15s cubic-bezier(.76,0,.24,1) .25s}
+
+.door-l{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+
+.door-r{clip-path:inset(0 0 0 var(--split))}
+@media(max-width:650px){
+.loading-brand-logo{max-width:94vw;max-height:16vh}
+.simple-progress-track{width:82vw}
+}
+@media(prefers-reduced-motion:reduce){
+.scan{display:none}
+#loadingScreen *{animation:none!important;transition:none!important}
+}
+
+
+/* REFERENCE FINISH — closer alignment with the approved initialization artwork */
+#loadingScreen{background-color:#010914;background-image:radial-gradient(ellipse at 49% 64%,rgba(0,174,255,.26),transparent 31%),radial-gradient(ellipse at 82% 78%,rgba(0,112,255,.22),transparent 27%),linear-gradient(110deg,#010711 0%,#031426 50%,#010914 100%)}
+
+#loadingScreen:after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.24;background-image:radial-gradient(circle,rgba(0,157,255,.8) 1px,transparent 1.8px);background-size:7px 7px;mask-image:linear-gradient(90deg,transparent 18%,#000 38%,#000 72%,transparent 92%)}
+
+
+
+
+/* STARK SOLUTIONS • CINEMATIC ARC-REACTOR STARTUP */
+#loadingScreen{position:fixed;inset:0;z-index:999999;display:flex;align-items:center;justify-content:center;overflow:auto;padding:22px;background:radial-gradient(ellipse at 50% 47%,rgba(0,133,255,.23),transparent 29%),radial-gradient(ellipse at 50% 100%,rgba(0,205,255,.12),transparent 45%),linear-gradient(135deg,#01050d 0%,#06172a 48%,#010711 100%);color:#eaf8ff;isolation:isolate}
+
+#loadingScreen:before,#loadingScreen:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1}
+
+#loadingScreen:before{opacity:.2;background-image:linear-gradient(rgba(0,190,255,.13) 1px,transparent 1px),linear-gradient(90deg,rgba(0,190,255,.13) 1px,transparent 1px);background-size:38px 38px;mask-image:radial-gradient(ellipse,#000 15%,transparent 78%)}
+
+#loadingScreen:after{background:repeating-linear-gradient(0deg,transparent 0 4px,rgba(0,170,255,.025) 5px);opacity:.45}
+
+.simple-loader-card{position:relative;width:min(650px,96vw);padding:clamp(22px,4vw,42px);text-align:center;border:1px solid rgba(0,194,255,.48);clip-path:polygon(0 18px,18px 0,calc(100% - 18px) 0,100% 18px,100% calc(100% - 18px),calc(100% - 18px) 100%,18px 100%,0 calc(100% - 18px));background:linear-gradient(145deg,rgba(5,27,49,.96),rgba(1,10,22,.97));box-shadow:0 0 65px rgba(0,145,255,.2),inset 0 0 45px rgba(0,155,255,.07)}
+
+.simple-loader-card:before{content:"";position:absolute;inset:7px;border:1px solid rgba(0,190,255,.12);pointer-events:none}
+
+.loading-brand-logo{display:block;position:relative;width:min(100%,540px);height:auto;max-height:105px;object-fit:contain;margin:0 auto 10px;filter:drop-shadow(0 0 12px rgba(0,174,255,.28))}
+@media(max-width:650px){
+.loading-brand-logo{width:94%;max-height:78px}
+}
+
+@keyframes simpleSpin{to{transform:rotate(360deg)}}
+@keyframes reactorPulse{50%{transform:scale(.92);filter:brightness(1.35)}}
+
+.simple-loading-title{font-size:clamp(11px,1.8vw,14px);font-weight:800;letter-spacing:2px;color:#c7f5ff;text-shadow:0 0 12px rgba(0,190,255,.45)}
+
+.simple-progress-track{height:9px;margin:15px 0 7px;padding:2px;border:1px solid rgba(0,195,255,.5);background:#06172a;overflow:hidden;box-shadow:0 0 14px rgba(0,170,255,.15)}
+
+.simple-progress-bar{width:0;height:100%;background:linear-gradient(90deg,#087dff,#00d9ff,#c7fbff);box-shadow:0 0 14px #00bfff;transition:width .12s linear}
+
+.simple-progress-percent{font-size:12px;font-weight:800;color:#00d5ff;text-align:right}
+
+.simple-status-list{margin-top:20px;padding-top:13px;border-top:1px solid rgba(100,180,220,.2);text-align:left;display:grid;grid-template-columns:1fr 1fr;column-gap:24px}
+
+.simple-status-list>div{display:grid;grid-template-columns:16px 1fr auto;gap:7px;align-items:center;padding:8px 0;font-size:clamp(10px,1.4vw,12px);color:#65e7b2}
+
+.simple-status-list span{color:#d4e7f5}
+
+.simple-status-list b{font-size:10px;font-weight:600;color:#7f9bb1;white-space:nowrap}
+
+.simple-status-list b.working{color:#00d5ff}
+.simple-status-list b.complete{color:#65e7b2}
+@media(max-width:480px){
+#loadingScreen{padding:10px}
+.simple-loader-card{padding:24px 17px 18px}
+.simple-status-list{grid-template-columns:1fr;column-gap:0;margin-top:14px}
+.simple-status-list>div{padding:5px 0}
+}
+
+
+
+/* APPROVED STARK SOLUTIONS CINEMATIC BRANDING */
+#loadingScreen{padding:0;background:radial-gradient(ellipse at 50% 79%,rgba(0,139,255,.34),transparent 30%),radial-gradient(ellipse at 50% 100%,rgba(0,81,175,.28),transparent 42%),linear-gradient(180deg,#010611 0%,#031326 56%,#010712 100%)}
+
+#loadingScreen:before{opacity:.28;background-size:48px 48px;mask-image:radial-gradient(ellipse at center,#000 18%,transparent 88%)}
+
+#loadingScreen:after{content:"";position:absolute;left:0;right:0;bottom:12%;height:1px;background:linear-gradient(90deg,transparent,#087dff 20%,#69dfff 50%,#087dff 80%,transparent);box-shadow:0 0 22px #008cff;pointer-events:none}
+
+.simple-loader-card{width:100%;height:100%;min-height:100vh;max-width:none;padding:7vh 4vw 4vh;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;border:0;clip-path:none;background:transparent;box-shadow:none;overflow:hidden}
+
+.simple-loader-card:before{inset:0;border:0;background:linear-gradient(90deg,transparent 0 8%,rgba(0,142,255,.08) 8.1%,transparent 8.2% 92%,rgba(0,142,255,.08) 92.1%,transparent 92.2%)}
+
+.loading-brand-logo{width:min(90vw,1120px);max-height:clamp(105px,25vh,250px);margin:4vh auto 0;filter:drop-shadow(0 0 14px rgba(0,174,255,.42))}
+
+.simple-loading-title{position:relative;z-index:3;margin-top:3vh;font-size:clamp(16px,2vw,25px);font-weight:500;letter-spacing:2px;color:#d9efff;text-shadow:0 0 15px rgba(0,150,255,.55)}
+
+.simple-progress-track{width:min(520px,65vw);height:7px;margin:18px auto 0;background:rgba(14,46,75,.9);border:1px solid rgba(0,174,255,.5);box-shadow:0 0 14px rgba(0,145,255,.2)}
+
+.simple-progress-bar{background:linear-gradient(90deg,#087eff,#00d8ff,#c2f5ff);box-shadow:0 0 14px #00bfff}
+
+.simple-progress-percent{margin-top:8px;color:#8edcff;font-size:12px;letter-spacing:2px}
+
+.simple-status-list{display:none!important}
+@media(max-width:650px){
+.simple-loader-card{padding:12vh 5vw 5vh}
+.loading-brand-logo{width:94vw;max-height:20vh;margin-top:5vh}
+.simple-loading-title{margin-top:2vh}
+.simple-progress-track{width:82vw}
+}
+
+.loading-brand-logo{width:auto!important;height:auto!important;max-width:92vw;max-height:none!important;margin:0 auto 2vh;font-size:clamp(32px,6vw,72px);line-height:1.12;letter-spacing:clamp(1px,.5vw,4px)}
+@media(max-width:650px){
+.loading-brand-logo{font-size:clamp(27px,8vw,46px)}
+}
+
+
+
+/* STARK SOLUTIONS uploaded logo asset — preserve existing page layout */
+.loading-brand-logo{display:block;width:min(90vw,1120px)!important;height:auto!important;max-width:92vw!important;max-height:clamp(105px,25vh,250px)!important;object-fit:contain!important;margin:4vh auto 0!important;font-size:initial!important;filter:drop-shadow(0 0 14px rgba(0,174,255,.42))}
+@media(max-width:650px){
+.loading-brand-logo{width:94vw!important;max-height:20vh!important;margin-top:5vh!important}
+}
+
+
+
+/* USER-PROVIDED STARK SOLUTIONS LOADING DESIGN */
+#loadingScreen{position:fixed;inset:0;z-index:999999;display:flex;align-items:center;justify-content:center;overflow:auto;padding:0;color:#eaf8ff;isolation:isolate;background:radial-gradient(ellipse at 50% 79%,rgba(0,139,255,.34),transparent 30%),radial-gradient(ellipse at 50% 100%,rgba(0,81,175,.28),transparent 42%),linear-gradient(180deg,#010611 0%,#031326 56%,#010712 100%)}
+
+#loadingScreen:before,#loadingScreen:after{content:"";position:absolute;pointer-events:none}
+
+#loadingScreen:before{inset:0;z-index:-1;opacity:.28;background-image:linear-gradient(rgba(0,190,255,.13) 1px,transparent 1px),linear-gradient(90deg,rgba(0,190,255,.13) 1px,transparent 1px);background-size:48px 48px;-webkit-mask-image:radial-gradient(ellipse,#000 15%,transparent 78%);mask-image:radial-gradient(ellipse,#000 15%,transparent 78%)}
+
+#loadingScreen:after{left:0;right:0;bottom:12%;height:1px;background:linear-gradient(90deg,transparent,#087dff 20%,#69dfff 50%,#087dff 80%,transparent);box-shadow:0 0 22px #008cff}
+
+.simple-loader-card{position:relative;width:100%;height:100%;min-height:100vh;padding:7vh 4vw 4vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;overflow:hidden;border:0;clip-path:none;background:transparent;box-shadow:none}
+
+.simple-loader-card:before{content:none}
+
+.loading-brand-logo{display:block;height:auto;object-fit:contain;margin:0 auto 6vh;width:min(90vw,1120px);max-height:clamp(105px,25vh,250px);filter:drop-shadow(0 0 14px rgba(0,174,255,.42))}
+
+.simple-loading-title{margin-top:0;font-size:clamp(16px,2vw,25px);font-weight:500;letter-spacing:2px;color:#c7f5ff;text-shadow:none}
+
+.simple-progress-track{width:min(520px,65vw);height:7px;margin:18px auto 0;padding:2px;border:1px solid rgba(0,195,255,.5);background:#06172a;overflow:hidden;box-shadow:none}
+
+.simple-progress-bar{width:0;height:100%;background:linear-gradient(90deg,#087dff,#00d9ff,#c7fbff);box-shadow:none;transition:width .12s linear}
+
+.simple-progress-percent{margin-top:8px;font-size:12px;font-weight:800;color:#8edcff;text-align:center;letter-spacing:0}
+@media(max-width:650px){
+.simple-loader-card{padding:12vh 5vw 5vh}
+.loading-brand-logo{width:94vw;margin-top:5vh;max-height:25vh}
+.simple-progress-track{width:82vw}
+}
+@media(prefers-reduced-motion:reduce){
+#loadingScreen *{animation:none!important;transition:none!important}
+}
+
+
+
+/* FINAL APPROVED LOADING SCREEN LAYOUT — matches reference image 2 */
+#loadingScreen:after{
+  bottom:18%;
+  height:1px;
+  opacity:.9;
+}
+
+.simple-loader-card{
+  justify-content:flex-start !important;
+  padding:22vh 4vw 18vh !important;
+  min-height:100vh;
+  height:100%;
+  gap:0;
+}
+
+.logo-wrap{
+  margin:0 auto 4.5vh !important;
+  width:min(52vw,960px);
+}
+
+.loading-brand-logo{
+  width:100% !important;
+  max-width:960px !important;
+  max-height:20vh !important;
+  height:auto !important;
+  object-fit:contain;
+  filter:drop-shadow(0 0 18px rgba(0,190,255,.55)) !important;
+}
+
+.simple-loading-title{
+  margin:0 !important;
+  font-size:clamp(17px,1.55vw,24px) !important;
+  line-height:1.25;
+  font-weight:700 !important;
+  letter-spacing:1.5px !important;
+  text-shadow:0 0 12px rgba(0,175,255,.25);
+}
+
+.simple-progress-track{
+  width:min(510px,58vw) !important;
+  height:9px !important;
+  margin:16px auto 0 !important;
+  padding:1px !important;
+  border-color:rgba(0,190,255,.6) !important;
+  background:#06182b !important;
+}
+
+.simple-progress-bar{
+  background:linear-gradient(90deg,#087dff,#00d9ff,#d7ffff) !important;
+  box-shadow:0 0 12px rgba(0,210,255,.8);
+}
+
+.simple-progress-track:after{
+  inset:1px !important;
+  background:repeating-linear-gradient(90deg,transparent 0,transparent calc(3.33% - 3px),rgba(2,16,31,.95) calc(3.33% - 3px),rgba(2,16,31,.95) 3.33%) !important;
+}
+
+.simple-progress-percent{
+  margin-top:7px !important;
+  font-size:11px !important;
+  color:#bdeeff !important;
+}
+
+.simple-status-list{
+  display:grid !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  list-style:none !important;
+  width:min(510px,78vw) !important;
+  margin:20px auto 0 !important;
+  padding:0 !important;
+  border:0 !important;
+  grid-template-columns:1fr !important;
+  gap:5px !important;
+  text-align:left !important;
+}
+
+.simple-status-list li{
+  display:flex !important;
+  align-items:center !important;
+  gap:9px !important;
+  padding:0 !important;
+  min-height:15px;
+  font-size:clamp(9px,1vw,11px) !important;
+  line-height:1.25;
+  letter-spacing:1px !important;
+  color:#607d96 !important;
+}
+
+.simple-status-list li i{
+  width:13px !important;
+}
+
+.simple-status-list li span{
+  flex:1 !important;
+  color:inherit !important;
+}
+
+.simple-status-list li b{
+  min-width:74px;
+  text-align:right;
+  color:inherit !important;
+  font-size:10px !important;
+  font-weight:700 !important;
+  letter-spacing:.5px !important;
+}
+@media(max-width:650px){
+
+  .simple-loader-card{padding:20vh 5vw 18vh !important}
+
+  .logo-wrap{width:90vw;margin-bottom:4vh !important}
+
+  .loading-brand-logo{max-width:90vw !important;max-height:17vh !important}
+
+  .simple-progress-track{width:82vw !important}
+
+  .simple-status-list{width:82vw !important;margin-top:16px !important}
+
+  .simple-status-list li{font-size:9px !important;letter-spacing:.5px !important}
+
+  .simple-status-list li b{font-size:9px !important;min-width:65px}
+}
+@media(prefers-reduced-motion:reduce){
+
+  #loadingScreen *{animation:none!important;transition:none!important}
+}
+
+
+
+/* LOGO GLOW FIX: remove the masked duplicate-looking glint layer */
+#loadingScreen .glint,
+#loadingScreen .glint.ready{
+  display:none !important;
+  visibility:hidden !important;
+  animation:none !important;
+  background:none !important;
+  -webkit-mask-image:none !important;
+  mask-image:none !important;
+}
+
+#loadingScreen .loading-brand-logo{
+  filter:drop-shadow(0 0 7px rgba(0,155,255,.30)) !important;
+  animation:none !important;
+}
+
+#loadingScreen.complete .loading-brand-logo{
+  animation:none !important;
+}
+
+
+
+/* SINGLE SOURCE OF TRUTH — loading checklist state colors */
+#loadingScreen .simple-status-list li.pending,
+#loadingScreen .simple-status-list li.pending span,
+#loadingScreen .simple-status-list li.pending b,
+#loadingScreen .simple-status-list li.pending i{color:#607d96 !important}
+
+#loadingScreen .simple-status-list li.working,
+#loadingScreen .simple-status-list li.working span,
+#loadingScreen .simple-status-list li.working b,
+#loadingScreen .simple-status-list li.working i{color:#c9efff !important}
+
+#loadingScreen .simple-status-list li.done,
+#loadingScreen .simple-status-list li.done span,
+#loadingScreen .simple-status-list li.done b,
+#loadingScreen .simple-status-list li.done i{color:#00d5ff !important}
+
+
+/* LOGO LETTERS FLY IN — 14 slanted slices of the logo (S T A R K | S O L U T I O N S) */
+#loadingScreen .logo-wrap .letters{position:absolute;inset:0;pointer-events:none;filter:drop-shadow(0 0 7px rgba(0,155,255,.30))}
+
+#loadingScreen .letters .piece{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;max-height:none;will-change:transform,opacity,filter}
+
+#loadingScreen .logo-wrap.assembling .loading-brand-logo{visibility:hidden}
+
+
+/* LOADING POLISH: light beam through the doors, dashboard settling in, scan line, operator badge, error state */
+.door-beam{position:fixed;top:0;bottom:0;width:36px;margin-left:-18px;z-index:1000001;pointer-events:none;opacity:0;background:linear-gradient(90deg,transparent,rgba(170,240,255,.95) 50%,transparent);box-shadow:0 0 40px 14px rgba(0,190,255,.55);animation:beam 1.25s cubic-bezier(.4,0,.2,1) .2s forwards}
+
+@keyframes beam{0%{opacity:0;transform:scaleX(.15)}14%{opacity:1;transform:scaleX(1)}100%{opacity:0;transform:scaleX(26)}}
+
+.scanline{position:absolute;top:-12%;bottom:-12%;width:3px;margin-left:-1px;pointer-events:none;opacity:0;transform:skewX(-7deg);background:linear-gradient(180deg,transparent,#aef3ff 20%,#fff 50%,#aef3ff 80%,transparent);box-shadow:0 0 14px 4px rgba(0,210,255,.8)}
+
+@keyframes dashEnter{from{transform:scale(1.05);filter:blur(10px) brightness(.6);opacity:.4}to{transform:none;filter:none;opacity:1}}
+
+@keyframes chromeIn{from{opacity:0}to{opacity:1}}
+
+
+
+.operator-badge{position:absolute;top:18px;left:22px;z-index:4;font:11px/1.7 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.2em;text-transform:uppercase;color:#8edcff;text-shadow:0 0 10px rgba(0,170,255,.5)}
+
+.operator-badge b{color:#00caff;font-weight:600}
+
+.operator-badge .opt{opacity:.7}
+@media(max-width:650px){
+.operator-badge{top:12px;left:14px;font-size:9px}
+}
+
+
+.error-detail{display:none;margin-top:8px;max-width:min(520px,86vw);font-size:clamp(10px,1.2vw,12px);letter-spacing:1.5px;color:#ffb3bd}
+
+.error-actions{display:none;margin-top:18px;gap:12px;align-items:center;justify-content:center}
+
+.retry-btn,.continue-btn{font:inherit;font-size:12px;font-weight:700;letter-spacing:.25em;text-transform:uppercase;cursor:pointer}
+
+.retry-btn{color:#ffd5db;background:rgba(255,60,80,.12);border:1px solid rgba(255,90,110,.7);padding:11px 26px}
+
+.retry-btn:hover{background:rgba(255,60,80,.25)}
+
+.continue-btn{color:#ff9aa8;background:transparent;border:0;padding:11px 8px;font-size:10px;letter-spacing:.2em;text-decoration:underline}
+
+.continue-btn:hover{color:#fff}
+
+#loadingScreen.error{background:radial-gradient(ellipse at 50% 79%,rgba(255,40,70,.26),transparent 30%),radial-gradient(ellipse at 50% 100%,rgba(140,10,30,.3),transparent 42%),linear-gradient(180deg,#110207 0%,#240713 56%,#0e0207 100%)}
+
+#loadingScreen.error:before{background-image:linear-gradient(rgba(255,60,80,.13) 1px,transparent 1px),linear-gradient(90deg,rgba(255,60,80,.13) 1px,transparent 1px)}
+
+#loadingScreen.error:after{background:linear-gradient(90deg,transparent,#ff2a4a 20%,#ff8a9a 50%,#ff2a4a 80%,transparent);box-shadow:0 0 22px #ff2a4a}
+
+#loadingScreen.error .simple-loading-title{color:#ff7a8c;text-shadow:0 0 14px rgba(255,50,80,.6);animation:errPulse 1.2s ease-in-out infinite}
+
+#loadingScreen.error .simple-progress-track{border-color:rgba(255,80,100,.6) !important}
+
+#loadingScreen.error .simple-progress-bar{background:linear-gradient(90deg,#a0102a,#ff3050,#ff9aa8) !important;box-shadow:0 0 14px #ff3050}
+
+#loadingScreen.error .simple-progress-percent{color:#ff9aa8 !important}
+
+#loadingScreen.error .loading-brand-logo{filter:drop-shadow(0 0 14px rgba(255,60,80,.45)) !important}
+
+#loadingScreen.error .logo-wrap{animation:shake .45s}
+
+#loadingScreen.error .simple-footer span{color:#ff5a6e}
+
+#loadingScreen.error .operator-badge,#loadingScreen.error .operator-badge b{color:#ff9aa8}
+
+#loadingScreen.error .error-detail{display:block}
+
+#loadingScreen.error .error-actions{display:flex}
+
+#loadingScreen .simple-status-list li.failed,
+#loadingScreen .simple-status-list li.failed span,
+#loadingScreen .simple-status-list li.failed i,
+#loadingScreen .simple-status-list li.failed b{color:#ff6a7e !important}
+
+/* The error text and buttons make the card taller; keep every item at its size instead of squeezing the bar. */
+#loadingScreen .simple-loader-card>*{flex-shrink:0}
+
+#loadingScreen.error .simple-loader-card{padding-top:12vh !important;padding-bottom:6vh !important;overflow:auto !important}
+
+@keyframes errPulse{50%{opacity:.6}}
+
+@keyframes shake{20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+
+.door-edge{position:absolute;top:0;bottom:0;width:30px;pointer-events:none;z-index:5}
+
+.door-l .door-edge{left:calc(var(--split) - 30px);background:linear-gradient(90deg,transparent,rgba(0,200,255,.45));border-right:2px solid #8aeaff}
+
+.door-r .door-edge{left:var(--split);background:linear-gradient(270deg,transparent,rgba(0,200,255,.45));border-left:2px solid #8aeaff}
+
+
+/* Workplace reminder beneath the loading-screen footer */
+.workplace-quote{
+  position:relative;z-index:3;
+  width:min(760px,88vw);
+  margin:clamp(72px,10vh,118px) auto 0;
+  color:#b9d9ee;
+  font-size:clamp(9px,1vw,12px);
+  font-weight:700;
+  letter-spacing:clamp(1px,.22vw,2.2px);
+  line-height:1.7;
+  text-align:center;
+  text-transform:uppercase;
+  text-shadow:0 0 12px rgba(0,157,255,.3);
+}
+@media(max-width:650px){
+.workplace-quote{width:90vw;margin-top:7vh;font-size:9px;letter-spacing:.8px}
+}
+
+@keyframes scan{to{transform:translateY(calc(100vh + 140px))}}
+
+@keyframes glint{0%{background-position:100% 0}45%,100%{background-position:0% 0}}
+
+@keyframes spin{to{transform:rotate(360deg)}}
+
+@keyframes welcomeIn{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+
+@keyframes barflash{50%{filter:brightness(2.4)}}
+
+@keyframes logoflash{40%{filter:drop-shadow(0 0 30px rgba(90,215,255,.95)) brightness(1.6)}}
+
+@keyframes beam{0%{opacity:0;transform:scaleX(.15)}14%{opacity:1;transform:scaleX(1)}100%{opacity:0;transform:scaleX(26)}}
+
+@keyframes errPulse{50%{opacity:.6}}
+
+@keyframes shake{20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+</style>
 </head>
 <body class="stark-booting">
 
