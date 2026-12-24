@@ -180,7 +180,7 @@ function sendLogout(){
 function logout(){sendLogout();sessionStorage.removeItem("wms_user");sessionStorage.removeItem("wms_device_id");location.replace("login.html")}
 if(operator!=="STARK"){location.replace("index.html");}
 else{
- presence("FOCUSED");document.addEventListener("visibilitychange",()=>presence(document.visibilityState==="visible"?"FOCUSED":"PAGE_HIDDEN"));
+ animateStarkPortal();presence("FOCUSED");document.addEventListener("visibilitychange",()=>presence(document.visibilityState==="visible"?"FOCUSED":"PAGE_HIDDEN"));
  window.addEventListener("pagehide",sendLogout);window.addEventListener("resize",drawChart);
  refresh();setInterval(refresh,30000);setInterval(()=>presence(document.visibilityState==="visible"?"FOCUSED":"PAGE_HIDDEN"),15000);
 }
