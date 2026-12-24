@@ -1487,6 +1487,7 @@ async function answerJarvisQuestion(chatId, fromId, question, options = {}) {
 ========================================================= */
 const ACCESS_REQUEST_RATE = new Map();
 const ACCESS_RECORD_CACHE = new Map();
+const TELEGRAM_APPROVAL_EXEMPT_OPERATORS = new Set(["SAVYA", "SRT", "STARK", "SHARATH"]);
 
 function accessDeviceHash(deviceId, operator) {
   if (!JARVIS_SECRET) throw new Error("JARVIS_SECRET is not configured");
@@ -1609,6 +1610,10 @@ async function writeAccessRecord(record) {
 
 function normalizeAccessOperator(value) {
   return String(value || "").trim().replace(/\s+/g, " ").toUpperCase().slice(0, 40);
+}
+
+function isTelegramApprovalExempt(operator) {
+  return TELEGRAM_APPROVAL_EXEMPT_OPERATORS.has(normalizeAccessOperator(operator));
 }
 
 function validAccessDeviceId(value) {
@@ -2311,6 +2316,21 @@ app.post("/api/access/request", async (req, res) => {
   if (!operator || !validAccessDeviceId(deviceId)) {
     return res.status(400).json({ success: false, error: "A valid operator name and browser device ID are required." });
   }
+  if (isTelegramApprovalExempt(operator)) {
+    if (!jarvisSheetsStatus.configured || !JARVIS_SECRET) {
+      return res.status(503).json({ success: false, error: "Access policy storage is not configured. Check JARVIS Google Sheets connection." });
+    }
+    try {
+      const policy = await readAccessOperatorPolicy(operator);
+      if (policy && ["blocked", "removed"].includes(String(policy.status).toLowerCase())) {
+        return res.status(403).json({ success: false, status: policy.status, error: "This operator's STARK QR access is " + policy.status + ". Contact a Telegram administrator." });
+      }
+      return res.json({ success: true, status: "approved", approved: true, telegramApprovalRequired: false });
+    } catch (error) {
+      console.error("STARK QR exempt access policy error:", error.message);
+      return res.status(502).json({ success: false, error: "Access policy is temporarily unavailable." });
+    }
+  }
   if (!jarvisSheetsStatus.configured || !JARVIS_SECRET) {
     return res.status(503).json({ success: false, error: "Access approval storage is not configured. Check JARVIS Google Sheets connection." });
   }
@@ -2362,6 +2382,9 @@ app.post("/api/access/status", async (req, res) => {
     if (policy && ["blocked", "removed"].includes(String(policy.status).toLowerCase())) {
       return res.json({ success: true, status: policy.status, approved: false });
     }
+    if (isTelegramApprovalExempt(operator)) {
+      return res.json({ success: true, status: "approved", approved: true, telegramApprovalRequired: false });
+    }
     const record = await readAccessRecord(accessDeviceHash(deviceId, operator));
     if (!record || record.operator !== operator) return res.json({ success: true, status: "not_requested", approved: false });
     return res.json({ success: true, status: record.status, approved: record.status === "approved" });
@@ -2390,6 +2413,9 @@ app.post("/api/access/verify", async (req, res) => {
     const policy = await readAccessOperatorPolicy(operator);
     if (policy && ["blocked", "removed"].includes(String(policy.status).toLowerCase())) {
       return res.json({ success: true, approved: false, status: policy.status });
+    }
+    if (isTelegramApprovalExempt(operator)) {
+      return res.json({ success: true, approved: true, status: "approved", telegramApprovalRequired: false });
     }
     const record = await readAccessRecord(accessDeviceHash(deviceId, operator));
     const approved = Boolean(record && record.operator === operator && record.status === "approved");
