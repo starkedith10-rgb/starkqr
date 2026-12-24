@@ -24,9 +24,57 @@ main{flex:1;min-width:0;padding:52px 28px 28px;background:radial-gradient(ellips
 @media(max-width:1100px){.lower{grid-template-columns:1fr}.cards{gap:10px}.metric{padding:16px}.metric-values strong{font-size:21px}}
 @media(max-width:760px){.top{height:76px;padding:0 13px}.brand{gap:10px}.stark-qr-wordmark{font-size:clamp(25px,7vw,34px)}.brand-line,.tagline{display:none}.user-area{gap:10px}.avatar{width:36px;height:36px}.layout{min-height:calc(100vh - 76px)}.side{width:58px;flex-basis:58px;padding:15px 5px}.nav{justify-content:center;padding:13px 4px}.nav span{display:none}.nav i{font-size:18px}main{padding:28px 12px}.heading{margin:0 4px 20px;display:block}.heading h1{font-size:28px}.heading p{font-size:14px}.live{display:block;margin-top:12px}.cards{grid-template-columns:1fr}.metric{padding:16px 18px}.metric-head{font-size:22px}.lower{grid-template-columns:minmax(0,1fr);gap:15px;margin-top:18px}.performance{gap:15px;padding:15px}.ring{width:125px;height:125px;flex-basis:125px}.ring-center strong{font-size:30px}.stats{padding-left:14px;gap:13px}.stat{font-size:12px;gap:7px}.stat b{font-size:17px}.footer{gap:10px;flex-wrap:wrap}.footer img{width:150px}.footer .motto{font-size:10px;letter-spacing:.1em}.footer .ok{font-size:11px}}
 @media(max-width:390px){.metric-values small{font-size:12px}.metric-values strong{font-size:18px}.performance{gap:9px}.ring{width:105px;height:105px;flex-basis:105px}.ring:before{inset:9px}.stat b{font-size:15px}}
+
+/* STARK SOLUTIONS cinematic boot screen — shared visual language with index.html */
+#starkBootScreen{position:fixed;inset:0;z-index:999999;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#eaf8ff;isolation:isolate;background:radial-gradient(ellipse at 50% 79%,rgba(0,139,255,.34),transparent 30%),radial-gradient(ellipse at 50% 100%,rgba(0,81,175,.28),transparent 42%),linear-gradient(180deg,#010611 0%,#031326 56%,#010712 100%);transition:opacity .65s ease,visibility .65s ease}
+#starkBootScreen:before{content:"";position:absolute;inset:0;z-index:0;opacity:.28;background-image:linear-gradient(rgba(0,190,255,.13) 1px,transparent 1px),linear-gradient(90deg,rgba(0,190,255,.13) 1px,transparent 1px);background-size:48px 48px;-webkit-mask-image:radial-gradient(ellipse,#000 15%,transparent 78%);mask-image:radial-gradient(ellipse,#000 15%,transparent 78%)}
+#starkBootScreen:after{content:"";position:absolute;left:0;right:0;bottom:12%;height:1px;background:linear-gradient(90deg,transparent,#087dff 20%,#69dfff 50%,#087dff 80%,transparent);box-shadow:0 0 22px #008cff}
+#starkBootScreen .boot-scan{position:absolute;left:0;right:0;height:140px;top:-140px;pointer-events:none;z-index:1;background:linear-gradient(180deg,transparent,rgba(0,180,255,.10) 70%,rgba(120,225,255,.28));animation:starkBootScan 5s linear infinite}
+@keyframes starkBootScan{to{transform:translateY(calc(100vh + 140px))}}
+#starkBootScreen .boot-card{position:relative;z-index:2;width:min(96vw,680px);padding:clamp(22px,4vw,42px);text-align:center;border:1px solid rgba(0,194,255,.48);clip-path:polygon(0 18px,18px 0,calc(100% - 18px) 0,100% 18px,100% calc(100% - 18px),calc(100% - 18px) 100%,18px 100%,0 calc(100% - 18px));background:linear-gradient(145deg,rgba(5,27,49,.96),rgba(1,10,22,.97));box-shadow:0 0 65px rgba(0,145,255,.2),inset 0 0 45px rgba(0,155,255,.07)}
+#starkBootScreen .boot-card:before{content:"";position:absolute;inset:7px;border:1px solid rgba(0,190,255,.12);pointer-events:none}
+#starkBootScreen .boot-logo{display:block;width:min(100%,540px);height:auto;max-height:105px;object-fit:contain;margin:0 auto 10px;filter:drop-shadow(0 0 12px rgba(0,174,255,.28))}
+#starkBootScreen .boot-subtitle{margin-top:10px;font-size:clamp(9px,1.5vw,12px);font-weight:700;letter-spacing:clamp(2px,.6vw,5px);color:#9bcce9}
+#starkBootScreen .boot-reactor{height:clamp(145px,25vw,190px);width:clamp(145px,25vw,190px);position:relative;border-radius:50%;margin:8px auto;display:grid;place-items:center;background:radial-gradient(circle,rgba(0,179,255,.18) 0 18%,rgba(0,87,160,.1) 19% 39%,transparent 40%);filter:drop-shadow(0 0 18px rgba(0,183,255,.6))}
+#starkBootScreen .boot-reactor:before{content:"";position:absolute;inset:0;border-radius:50%;border:3px solid transparent;border-top-color:#00d9ff;border-right-color:#138dff;border-bottom-color:rgba(0,204,255,.45);box-shadow:0 0 20px rgba(0,185,255,.35),inset 0 0 18px rgba(0,185,255,.15);animation:starkBootSpin 3s linear infinite}
+#starkBootScreen .boot-reactor:after{content:"";position:absolute;inset:13%;border-radius:50%;border:2px dashed rgba(0,210,255,.75);box-shadow:inset 0 0 22px rgba(0,155,255,.2);animation:starkBootSpin 12s linear infinite reverse}
+#starkBootScreen .boot-core{width:35%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;border:2px solid #8beeff;background:radial-gradient(circle,#eaffff 0%,#4bdcff 13%,#087fc9 36%,#031b37 72%);box-shadow:0 0 18px #00caff,0 0 48px rgba(0,153,255,.85),inset 0 0 20px #d7fbff;animation:starkBootPulse 2s ease-in-out infinite}
+#starkBootScreen .boot-core:after{content:"S";font-size:clamp(34px,6vw,54px);font-weight:900;font-style:italic;color:#efffff;text-shadow:0 0 13px #00aaff}
+@keyframes starkBootSpin{to{transform:rotate(360deg)}}@keyframes starkBootPulse{50%{transform:scale(.92);filter:brightness(1.35)}}
+#starkBootScreen .boot-title{font-size:clamp(11px,1.8vw,14px);font-weight:800;letter-spacing:2px;color:#c7f5ff;text-shadow:0 0 12px rgba(0,190,255,.55)}
+#starkBootScreen .boot-track{position:relative;width:min(520px,80vw);height:12px;margin:18px auto 0;padding:2px;border:1px solid rgba(0,195,255,.5);background:#06172a;overflow:hidden}
+#starkBootScreen .boot-bar{width:0;height:100%;background:linear-gradient(90deg,#087dff,#00d9ff,#c7fbff);box-shadow:0 0 14px #00d9ff;transition:width .16s linear}
+#starkBootScreen .boot-percent{margin-top:8px;font-size:12px;font-weight:800;color:#8edcff}
+#starkBootScreen .boot-status{margin:16px auto 0;max-width:520px;text-align:left;display:grid;gap:5px;list-style:none}
+#starkBootScreen .boot-status li{font-size:clamp(10px,1.2vw,12px);font-weight:700;letter-spacing:1.5px;color:#607d96;display:flex;gap:10px}
+#starkBootScreen .boot-status li.done{color:#8de9ff}#starkBootScreen .boot-status li.done:before{content:"✓";color:#19e875}
+#starkBootScreen .boot-status li:not(.done):before{content:"◌";color:#00caff}
+#starkBootScreen .boot-footer{position:relative;z-index:2;margin-top:3vh;font-size:clamp(9px,1vw,13px);font-weight:800;letter-spacing:clamp(3px,.8vw,8px);color:#c5e7ff}
+#starkBootScreen.boot-hidden{opacity:0;visibility:hidden;pointer-events:none}
+@media(max-width:650px){#starkBootScreen .boot-logo{width:94%;max-height:78px}#starkBootScreen .boot-footer{letter-spacing:3px}}
+@media(prefers-reduced-motion:reduce){#starkBootScreen .boot-scan{display:none}#starkBootScreen *{animation:none!important;transition:none!important}}
+
 </style>
 </head>
 <body>
+
+<div id="starkBootScreen" aria-live="polite">
+ <div class="boot-scan" aria-hidden="true"></div>
+ <div class="boot-card">
+  <img class="boot-logo" src="assets/stark-solutions-no-blue.png" alt="STARK SOLUTIONS">
+  <div class="boot-subtitle">STARK QR COMMAND CENTER</div>
+  <div class="boot-reactor"><div class="boot-core"></div></div>
+  <div class="boot-title" id="bootMessage">INITIALIZING COMMAND CENTER</div>
+  <div class="boot-track"><div class="boot-bar" id="bootBar"></div></div>
+  <div class="boot-percent" id="bootPercent">0%</div>
+  <ul class="boot-status">
+   <li id="bootStep1">CONNECTING TO STARK SYSTEM</li>
+   <li id="bootStep2">LOADING W2R • R2W • SRN DATA</li>
+   <li id="bootStep3">PREPARING OPERATOR PERFORMANCE</li>
+  </ul>
+  <div class="boot-footer">SCAN • TRACK • ACHIEVE</div>
+ </div>
+</div>
 <header class="top">
  <div class="brand"><div class="stark-qr-wordmark">STARK QR</div><div class="brand-line"></div><div class="tagline">SCAN • TRACK • ACHIEVE</div></div>
  <div class="user-area"><div class="avatar"><i class="fa-solid fa-user"></i></div><div><div class="user-name" id="operatorName">STARK</div><div class="user-role">Operator</div></div><button class="logout" onclick="logout()" title="Logout"><i class="fa-solid fa-arrow-right-from-bracket"></i></button></div>
@@ -71,6 +119,25 @@ const deviceId=localStorage.getItem("stark_access_device_id")||"";
 document.getElementById("operatorName").textContent=operator||"STARK";
 const fmt=n=>(Number(n)||0).toLocaleString("en-IN");
 let refreshBusy=false;
+let bootProgress=8;
+let bootTimer=0;
+function updateBootProgress(value,message){
+ const p=Math.max(0,Math.min(100,value));
+ const bar=document.getElementById("bootBar"),pct=document.getElementById("bootPercent"),msg=document.getElementById("bootMessage");
+ if(bar)bar.style.width=p+"%";if(pct)pct.textContent=Math.round(p)+"%";if(message&&msg)msg.textContent=message;
+ if(p>=35)document.getElementById("bootStep1")?.classList.add("done");
+ if(p>=70)document.getElementById("bootStep2")?.classList.add("done");
+ if(p>=92)document.getElementById("bootStep3")?.classList.add("done");
+}
+function finishStarkBoot(){
+ if(bootTimer)clearInterval(bootTimer);
+ updateBootProgress(100,"COMMAND CENTER READY");
+ const screen=document.getElementById("starkBootScreen");
+ if(!screen)return;
+ setTimeout(()=>screen.classList.add("boot-hidden"),450);
+ setTimeout(()=>screen.remove(),1200);
+}
+
 function go(page){location.href=page}
 function openScanner(module){
  const pages={w2r:"scanner",r2w:"r2w-scanner",srn:"srn-scanner"};
@@ -134,7 +201,10 @@ if(operator!=="STARK"){location.replace("index.html");}
 else{
  presence("FOCUSED");document.addEventListener("visibilitychange",()=>presence(document.visibilityState==="visible"?"FOCUSED":"PAGE_HIDDEN"));
  window.addEventListener("pagehide",sendLogout);
- refresh();setInterval(refresh,30000);setInterval(()=>presence(document.visibilityState==="visible"?"FOCUSED":"PAGE_HIDDEN"),15000);
+ updateBootProgress(8,"CONNECTING TO STARK SYSTEM");
+  bootTimer=setInterval(()=>{bootProgress=Math.min(90,bootProgress+3);updateBootProgress(bootProgress,bootProgress<35?"CONNECTING TO STARK SYSTEM":bootProgress<70?"LOADING W2R • R2W • SRN DATA":"PREPARING OPERATOR PERFORMANCE");},180);
+  refresh().finally(finishStarkBoot);
+  setInterval(refresh,30000);setInterval(()=>presence(document.visibilityState==="visible"?"FOCUSED":"PAGE_HIDDEN"),15000);
 }
 </script>
 </body></html>
