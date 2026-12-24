@@ -1,6 +1,6 @@
 import express from "express";
 import sharp from "sharp";
-import { timingSafeEqual, createHmac } from "node:crypto";
+import { timingSafeEqual, createHmac, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { detectJarvisLanguage, normalizeJarvisLanguageText, localizeJarvisReply, jarvisSmallTalk } from "./jarvis-language.js";
 const app = express();
@@ -2193,7 +2193,7 @@ app.post("/api/access/request", async (req, res) => {
     }
 
     const record = {
-      requestId: createHmac("sha256", JARVIS_SECRET).update(String(Date.now()) + "|" + Math.random() + "|" + deviceHash).digest("hex").slice(0, 32),
+      requestId: randomUUID(),
       deviceHash,
       operator,
       status: "pending",
