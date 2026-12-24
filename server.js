@@ -1530,26 +1530,34 @@ async function readAccessOperatorPolicy(operator, settings = null) {
   try { return JSON.parse(raw); } catch (_error) { return null; }
 }
 
-async function writeAccessOperatorPolicy(operator, status, adminId) {
+async function revokeAccessOperatorDevices(operator, adminId) {
   const normalized = normalizeAccessOperator(operator);
-  // When unblocking, revoke old device approvals so the operator must obtain a fresh Telegram approval.
-  if (status === "active") {
-    const settings = await readAccessSettings();
-    for (const [key, setting] of Object.entries(settings)) {
-      if (!key.startsWith("STARK_ACCESS_DEVICE_") || !setting?.value) continue;
-      try {
-        const record = JSON.parse(setting.value);
-        if (normalizeAccessOperator(record.operator) !== normalized) continue;
+  const settings = await readAccessSettings();
+  let revoked = 0;
+  for (const [key, setting] of Object.entries(settings)) {
+    if (!key.startsWith("STARK_ACCESS_DEVICE_") || !setting?.value) continue;
+    try {
+      const record = JSON.parse(setting.value);
+      if (normalizeAccessOperator(record.operator) !== normalized) continue;
+      if (record.status !== "revoked") {
         record.status = "revoked";
         record.decidedAt = new Date().toISOString();
         record.decidedBy = String(adminId);
         await postJarvisSheets("setting", { setting: key, value: JSON.stringify(record) });
-        if (record.deviceHash) ACCESS_RECORD_CACHE.delete(record.deviceHash);
-      } catch (error) {
-        throw new Error("Unable to revoke a previous device approval for " + normalized + ": " + String(error.message || error).slice(0, 120));
+        revoked += 1;
       }
+      if (record.deviceHash) ACCESS_RECORD_CACHE.delete(record.deviceHash);
+    } catch (error) {
+      throw new Error("Unable to revoke a device approval for " + normalized + ": " + String(error.message || error).slice(0, 120));
     }
   }
+  return revoked;
+}
+
+async function writeAccessOperatorPolicy(operator, status, adminId) {
+  const normalized = normalizeAccessOperator(operator);
+  // Unblocking restores request access but never silently restores old browser approvals.
+  if (status === "active") await revokeAccessOperatorDevices(normalized, adminId);
   await postJarvisSheets("setting", {
     setting: accessOperatorSettingName(normalized),
     value: JSON.stringify({ operator: normalized, status, updatedAt: new Date().toISOString(), updatedBy: String(adminId) })
@@ -1789,18 +1797,23 @@ async function handleTelegramCommand(message) {
       : ["No login users have requested access yet."];
     await sendTelegramText(chatId, "🔐 STARK QR • LOGIN USERS\n\n" + lines.join("\n") +
       (users.length > 45 ? "\n\nShowing first 45 of " + users.length + " users." : "") +
-      "\n\nCommands: /block NAME • /unblock NAME • /remove NAME");
+      "\n\nCommands: /logout NAME • /block NAME • /unblock NAME • /remove NAME");
     return;
   }
 
-  if (["/block", "/unblock", "/remove"].includes(command)) {
+  if (["/block", "/unblock", "/remove", "/logout"].includes(command)) {
     if (!jarvisSheetsStatus.configured || !JARVIS_SECRET) {
       await sendTelegramText(chatId, "❌ User management is unavailable. Check the existing JARVIS Google Sheets connection and JARVIS_SECRET in Render.");
       return;
     }
-    const operator = normalizeAccessOperator(rawText.replace(/^\/\w+(?:@\w+)?\s*/i, ""));
+    const operator = normalizeAccessOperator(rawText.replace(/^\\/\\w+(?:@\\w+)?\\s*/i, ""));
     if (!operator || operator.length < 2) {
-      await sendTelegramText(chatId, "Usage: " + command + " OPERATOR NAME\nExample: " + command + " SAVYA");
+      await sendTelegramText(chatId, "Usage: " + command + " OPERATOR NAME\\nExample: " + command + " SAVYA");
+      return;
+    }
+    if (command === "/logout") {
+      const revoked = await revokeAccessOperatorDevices(operator, fromId);
+      await sendTelegramText(chatId, "🚪 " + operator + " has been logged out of all registered browser sessions (" + revoked + " approval record(s) revoked). Their account remains active. They can log in again by submitting a new request and receiving fresh Telegram approval.");
       return;
     }
     const status = command === "/block" ? "blocked" : command === "/remove" ? "removed" : "active";
@@ -1829,6 +1842,7 @@ async function handleTelegramCommand(message) {
       "/users — List STARK QR login users and access status",
       "/block NAME — Block an operator from logging in",
       "/unblock NAME — Restore an operator's ability to request access",
+      "/logout NAME — Log out all active browser sessions; account can request access again",
       "/remove NAME — Revoke an operator's access",
       "/monitor — Monitoring thresholds and last scan status",
       "/setidle 15 — Set no-scanning alert threshold",
@@ -2560,6 +2574,7 @@ async function configureTelegramWebhook() {
           { command: "block", description: "Block a STARK QR operator" },
           { command: "unblock", description: "Unblock a STARK QR operator" },
           { command: "remove", description: "Revoke a STARK QR operator's access" },
+          { command: "logout", description: "Log out all browser sessions for an operator" },
           { command: "monitor", description: "Monitoring configuration/status" },
           { command: "setidle", description: "Set inactivity alert minutes" },
           { command: "seterrors", description: "Set repeated error threshold" },
