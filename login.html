@@ -791,8 +791,8 @@ async function login(){
     const rr=await fetch(STARK_ACCESS_API+"/api/access/request",{method:"POST",mode:"cors",headers:{"Content-Type":"application/json"},body:JSON.stringify({operator:user,deviceId})});
     const rd=await rr.json();
     if(!rr.ok||!rd.success) throw new Error(rd.error||"Access request could not be submitted.");
-    if(rd.status==="approved"){completeLogin();return;}
-    accessStatus.textContent="🔐 ACCESS REQUEST SENT TO STARK ON TELEGRAM. WAITING FOR APPROVAL...";
+    if(rd.status!=="pending") throw new Error("A fresh Telegram approval was not created. Please try again.");
+    accessStatus.textContent="🔐 FRESH ACCESS REQUEST SENT TO STARK ON TELEGRAM. WAITING FOR APPROVAL...";
     loading.textContent="WAITING FOR TELEGRAM APPROVAL...";
     for(let i=0;i<240;i++){
       await waitForAccess(3000);

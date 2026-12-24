@@ -1541,7 +1541,7 @@ async function sendAccessApprovalRequest(record) {
     "",
     "Operator: " + record.operator,
     "Request ID: " + record.requestId.slice(0, 8).toUpperCase(),
-    "Device: New browser profile",
+    "Device: Existing or new browser profile (fresh login approval required)",
     "Requested: " + new Date(record.createdAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
     "",
     "Approve only if you recognize this operator."
@@ -2190,14 +2190,9 @@ app.post("/api/access/request", async (req, res) => {
 
   try {
     const deviceHash = accessDeviceHash(deviceId, operator);
-    const existing = await readAccessRecord(deviceHash);
-    if (existing?.status === "approved") {
-      return res.json({ success: true, status: "approved", message: "This browser profile is already approved." });
-    }
-    if (existing?.status === "pending") {
-      return res.json({ success: true, status: "pending", message: "Your request is already waiting for Telegram approval." });
-    }
 
+    // Every explicit login creates a new approval request, even when this
+    // operator/browser profile was approved during an earlier session.
     const record = {
       requestId: randomUUID(),
       deviceHash,
