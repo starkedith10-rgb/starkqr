@@ -9,7 +9,7 @@
   var VERSION_URL = "/.netlify/functions/version";
   var CHECK_INTERVAL = 30000;
   var IDLE_REQUIRED = 120000;
-  var isScannerPage = /(?:box-scanner|serial)\.html$/i.test(location.pathname);
+  var isScannerPage = /(?:box-scanner|serial|S2W QR)\.html$/i.test(location.pathname);
   var lastActivityAt = Date.now();
   var inFlightRequests = 0;
   var currentVersion = "";
@@ -66,7 +66,7 @@
     if (inFlightRequests > 0 || checking) return false;
     if (hasFocusedUnsavedValue()) return false;
     if (scannerHasEnteredData()) return false;
-    if (document.querySelector("[aria-busy=true], .loading:not([hidden]), .is-loading")) return false;
+    if (document.querySelector("[aria-busy=true], .is-loading")) return false;
     return true;
   }
 
