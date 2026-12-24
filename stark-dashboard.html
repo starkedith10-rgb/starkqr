@@ -17,7 +17,8 @@ main{flex:1;min-width:0;padding:52px 28px 28px;background:radial-gradient(ellips
 .heading{display:flex;justify-content:space-between;align-items:flex-end;margin:0 14px 28px}.heading h1{font-size:clamp(28px,3vw,45px);font-weight:900;font-style:italic;margin:0;text-transform:uppercase;letter-spacing:-1px}.heading h1 span{color:#1b9fff}.heading p{font-size:19px;color:#d1e3f4;margin:9px 0 0}.live{color:var(--green);font-weight:bold;font-size:13px;white-space:nowrap}.live i{margin-right:8px}
 .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:17px}.metric{min-width:0;border:1px solid #147ac0;border-radius:18px;background:linear-gradient(145deg,#092746,#041426 75%);padding:20px 24px;box-shadow:inset 0 0 22px #0874b522,0 8px 25px #0006}.metric-head{display:flex;align-items:center;justify-content:space-between;font-size:25px;font-weight:800;padding-bottom:14px;border-bottom:1px solid #28618c}.metric-head .left{display:flex;align-items:center;gap:15px}.metric-head i{color:#8bd7ff;font-size:34px}.trend{color:var(--green)!important;font-size:27px!important}.metric-values{display:grid;grid-template-columns:repeat(3,1fr);margin-top:13px}.metric-values>div{padding:9px 10px;border-right:1px solid #46627e}.metric-values>div:first-child{padding-left:0}.metric-values>div:last-child{border:0}.metric-values small{display:block;color:#d2e3f5;font-size:15px;margin-bottom:10px}.metric-values strong{font-size:clamp(20px,2vw,29px);white-space:nowrap}.scanned{color:var(--green)}.pending{color:var(--yellow)}
 .lower{display:grid;grid-template-columns:minmax(390px,.9fr) minmax(420px,1.1fr);gap:22px;margin-top:34px}.panel{border:1px solid #147ac0;border-radius:18px;background:linear-gradient(145deg,#09213a,#041426);overflow:hidden;box-shadow:0 8px 24px #0006}.panel-head{padding:17px 23px;border-bottom:1px solid #1b527d;display:flex;align-items:center;gap:13px;font-size:20px;font-weight:800}.panel-head i{font-size:26px;color:#ffcf35}.performance{padding:22px;display:flex;align-items:center;gap:28px;min-height:185px}.ring{width:166px;height:166px;flex:0 0 166px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--green) var(--achievement,0%),#1a4260 0);position:relative}.ring:before{content:"";position:absolute;inset:13px;border-radius:50%;background:#06172a}.ring-center{position:relative;text-align:center}.ring-center strong{font-size:39px;display:block}.ring-center span{font-size:15px}.stats{border-left:1px solid #54718e;padding-left:27px;display:grid;gap:17px;flex:1}.stat{display:flex;align-items:center;gap:13px;font-size:16px;white-space:nowrap}.stat i{font-size:24px;color:#a8cfff;width:27px;text-align:center}.stat b{font-size:23px;margin-left:auto}
-.chart-wrap{padding:12px 18px 6px;height:185px}.chart-wrap canvas{width:100%;height:100%;display:block}.chart-labels{display:flex;justify-content:space-between;padding:0 20px 15px;color:#b8cde1;font-size:13px}
+.operator-performance{padding:14px 20px 18px;max-height:245px;overflow-y:auto}.operator-row{display:grid;grid-template-columns:34px minmax(90px,1fr) minmax(80px,1.6fr) 78px;align-items:center;gap:12px;padding:10px 2px;border-bottom:1px solid #19466b}.operator-row:last-child{border-bottom:0}.operator-rank{color:#83bfe9;font-weight:800;text-align:center}.operator-name{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.operator-bar{height:9px;border-radius:20px;background:#123451;overflow:hidden}.operator-fill{height:100%;border-radius:20px;background:linear-gradient(90deg,#087bca,#50d5ff)}.operator-count{text-align:right;color:#7df0a9;font-weight:800;font-variant-numeric:tabular-nums}.operator-empty{padding:28px 8px;text-align:center;color:#b8cde1}
+@media(max-width:460px){.operator-performance{padding:10px 12px}.operator-row{grid-template-columns:25px minmax(72px,1fr) minmax(55px,1fr) 65px;gap:7px}.operator-name{font-size:13px}.operator-count{font-size:13px}}
 .footer{margin-top:28px;border-top:1px solid #14527e;padding:16px 4px 0;display:flex;justify-content:space-between;align-items:center;color:#b8d3e9}.footer img{width:240px;max-width:34vw;height:auto;max-height:42px;object-fit:contain}.footer .motto{letter-spacing:.22em;font-size:16px}.footer .ok{color:var(--green);font-weight:800;font-size:15px}.footer .ok i{font-size:23px;margin-right:10px}
 .error{display:none;color:#ff9aa2;background:#42131d;border:1px solid #a63b4b;padding:10px 14px;border-radius:8px;margin:12px 0}
 @media(max-width:1100px){.lower{grid-template-columns:1fr}.cards{gap:10px}.metric{padding:16px}.metric-values strong{font-size:21px}}
@@ -57,7 +58,7 @@ main{flex:1;min-width:0;padding:52px 28px 28px;background:radial-gradient(ellips
   </section>
   <section class="lower">
    <article class="panel"><div class="panel-head"><i class="fa-solid fa-trophy"></i>Team Performance</div><div class="performance"><div class="ring" id="achievementRing"><div class="ring-center"><strong id="achievement">—%</strong><span>Achievement</span></div></div><div class="stats"><div class="stat"><i class="fa-solid fa-users"></i><span>Total Operators</span><b id="operators">—</b></div><div class="stat"><i class="fa-solid fa-circle-check" style="color:#19e875"></i><span>Active Today</span><b id="active">—</b></div><div class="stat"><i class="fa-regular fa-clock"></i><span>Today's Scans</span><b id="today">—</b></div></div></div></article>
-   <article class="panel"><div class="panel-head"><i class="fa-solid fa-arrow-trend-up"></i>Live Activity <span style="margin-left:auto;color:#19e875;font-size:13px"><i class="fa-solid fa-circle"></i> System Online</span></div><div class="chart-wrap"><canvas id="activity" width="900" height="220"></canvas></div><div class="chart-labels"><span>Recent</span><span>Live</span></div></article>
+   <article class="panel"><div class="panel-head"><i class="fa-solid fa-ranking-star"></i>Today’s Overall Operators Performance <span style="margin-left:auto;color:#19e875;font-size:12px">W2R + R2W + SRN</span></div><div class="operator-performance" id="operatorPerformance"><div class="operator-empty">Loading today’s operator performance…</div></div></article>
   </section>
   <footer class="footer"><img src="assets/stark-solutions-no-blue.png" alt="STARK SOLUTIONS"><span class="motto">Built for Performance. Designed for You.</span><span class="ok"><i class="fa-solid fa-shield-halved"></i>All Systems Operational</span></footer>
  </main>
@@ -69,7 +70,6 @@ const operator=String(sessionStorage.getItem("wms_user")||"").trim().toUpperCase
 const deviceId=localStorage.getItem("stark_access_device_id")||"";
 document.getElementById("operatorName").textContent=operator||"STARK";
 const fmt=n=>(Number(n)||0).toLocaleString("en-IN");
-const series=[];
 let refreshBusy=false;
 function go(page){location.href=page}
 function openScanner(module){
@@ -84,20 +84,6 @@ async function fetchModule(module){
  const data=await response.json();
  if(data.success===false)throw new Error(data.error||module.toUpperCase()+" data unavailable");
  return data;
-}
-function drawChart(){
- const canvas=document.getElementById("activity"),ctx=canvas.getContext("2d");
- const dpr=window.devicePixelRatio||1,w=canvas.clientWidth,h=canvas.clientHeight;
- canvas.width=Math.max(1,Math.round(w*dpr));canvas.height=Math.max(1,Math.round(h*dpr));ctx.scale(dpr,dpr);
- ctx.clearRect(0,0,w,h);ctx.strokeStyle="rgba(91,164,211,.19)";ctx.lineWidth=1;
- for(let i=0;i<5;i++){let y=12+i*(h-28)/4;ctx.beginPath();ctx.moveTo(4,y);ctx.lineTo(w-4,y);ctx.stroke()}
- if(series.length<2)return;
- const max=Math.max(1,...series),min=Math.min(0,...series),range=Math.max(1,max-min);
- const pts=series.map((v,i)=>({x:5+i*(w-10)/(series.length-1),y:h-12-((v-min)/range)*(h-32)}));
- const grad=ctx.createLinearGradient(0,0,0,h);grad.addColorStop(0,"rgba(44,180,255,.34)");grad.addColorStop(1,"rgba(44,180,255,0)");
- ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.lineTo(pts[pts.length-1].x,h-12);ctx.lineTo(pts[0].x,h-12);ctx.closePath();ctx.fillStyle=grad;ctx.fill();
- ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.strokeStyle="#59d5ff";ctx.lineWidth=3;ctx.shadowColor="#28baff";ctx.shadowBlur=10;ctx.stroke();ctx.shadowBlur=0;
- pts.forEach(p=>{ctx.beginPath();ctx.arc(p.x,p.y,4,0,Math.PI*2);ctx.fillStyle="#8beaff";ctx.fill()});
 }
 async function refresh(){
  if(refreshBusy)return;refreshBusy=true;
@@ -116,14 +102,25 @@ async function refresh(){
   const achievement=required?Math.min(100,scanned/required*100):0;
   document.getElementById("achievement").textContent=Math.round(achievement)+"%";
   document.getElementById("achievementRing").style.setProperty("--achievement",achievement+"%");
-  document.getElementById("operators").textContent="—";
+  document.getElementById("operators").textContent=fmt(Object.keys(names).length);
   document.getElementById("active").textContent=fmt(Object.keys(names).length);
   document.getElementById("today").textContent=fmt(today);
-  series.push(today);if(series.length>9)series.shift();drawChart();
+  renderOperatorPerformance(names,today);
   document.getElementById("error").style.display="none";
  }catch(error){const box=document.getElementById("error");box.textContent="Dashboard refresh issue: "+error.message;box.style.display="block"}
  finally{refreshBusy=false}
 }
+function renderOperatorPerformance(operators,totalToday){
+ const box=document.getElementById("operatorPerformance");
+ const entries=Object.entries(operators||{}).filter(([name,count])=>String(name).trim()&&(Number(count)||0)>0).sort((a,b)=>(Number(b[1])||0)-(Number(a[1])||0));
+ if(!entries.length){box.innerHTML='<div class="operator-empty">No operator scans recorded today.</div>';return;}
+ const max=Math.max(1,...entries.map(([,count])=>Number(count)||0));
+ box.innerHTML=entries.map(([name,count],i)=>{
+  const qty=Number(count)||0,width=qty/max*100;
+  return '<div class="operator-row"><span class="operator-rank">'+(i+1)+'</span><span class="operator-name" title="'+escapeOperatorHTML(name)+'">'+escapeOperatorHTML(name)+'</span><div class="operator-bar"><div class="operator-fill" style="width:'+width.toFixed(1)+'%"></div></div><span class="operator-count">'+fmt(qty)+'</span></div>';
+ }).join("");
+}
+function escapeOperatorHTML(value){return String(value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
 function presence(state){
  fetch("https://starkqr-oq7x.onrender.com/api/monitor/presence",{method:"POST",mode:"cors",headers:{"Content-Type":"application/json"},body:JSON.stringify({operator,module:"DASHBOARD",page:"STARK Command Dashboard",state}),keepalive:true}).catch(()=>{});
 }
@@ -136,7 +133,7 @@ function logout(){sendLogout();sessionStorage.removeItem("wms_user");sessionStor
 if(operator!=="STARK"){location.replace("index.html");}
 else{
  presence("FOCUSED");document.addEventListener("visibilitychange",()=>presence(document.visibilityState==="visible"?"FOCUSED":"PAGE_HIDDEN"));
- window.addEventListener("pagehide",sendLogout);window.addEventListener("resize",drawChart);
+ window.addEventListener("pagehide",sendLogout);
  refresh();setInterval(refresh,30000);setInterval(()=>presence(document.visibilityState==="visible"?"FOCUSED":"PAGE_HIDDEN"),15000);
 }
 </script>
