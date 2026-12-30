@@ -368,37 +368,26 @@ input.addEventListener("keydown",function(e){
   let current=null;
   window.showPortalMessage=({from="STARK",text="",duration=8000}={})=>{
     current?.close();
-    const el=document.createElement("div"); el.className="pt"; el.setAttribute("role","status"); el.setAttribute("aria-live","polite");
-    el.innerHTML='<canvas></canvas><div class="pt-card"><div class="pt-icon"><img src="https://www.freepnglogos.com/uploads/avengers-png-logo/avengers-logo-transparent-png-image-download-2.png" alt="Avengers logo"></div><div class="pt-content"><div class="pt-title"></div><div class="pt-text"></div></div><button class="pt-close" type="button" aria-label="Close notification">×</button></div>';
-    el.querySelector(".pt-title").textContent="MESSAGE FROM "+from;
-    el.querySelector(".pt-text").textContent="“"+text+"”\n- "+from;
-    document.body.appendChild(el);
-
-    const cv=el.querySelector("canvas"),c=cv.getContext("2d"),W=el.offsetWidth+60,H=el.offsetHeight+60,d=window.devicePixelRatio||1;
-    cv.width=W*d;cv.height=H*d;c.scale(d,d);
-    const pill=(u,inset)=>{
-      const r=H/2-inset,s=W-2*inset-2*r,L=2*s+2*Math.PI*r;let p=(((u%1)+1)%1)*L;
-      const x0=inset+r,x1=x0+s,cy=H/2;
-      if(p<s)return[x0+p,cy-r,0,-1];p-=s;
-      if(p<Math.PI*r){const a=p/r-Math.PI/2;return[x1+Math.cos(a)*r,cy+Math.sin(a)*r,Math.cos(a),Math.sin(a)];}
-      p-=Math.PI*r;if(p<s)return[x1-p,cy+r,0,1];
-      const a=(p-s)/r+Math.PI/2;return[x0+Math.cos(a)*r,cy+Math.sin(a)*r,Math.cos(a),Math.sin(a)];
-    };
-    const runes="ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ";
-    const sparks=[];let frame=0,closed=false;
-    const draw=t=>{
-      if(closed)return;c.clearRect(0,0,W,H);c.globalCompositeOperation="lighter";
-      for(let k=0;k<7;k++){c.beginPath();for(let i=0;i<=160;i++){const u=i/160,[x,y,nx,ny]=pill(u,40+k*2),j=Math.sin(u*75+t/130+k*2)*3+Math.random()*3;c[i?"lineTo":"moveTo"](x+nx*j,y+ny*j);}c.strokeStyle=k<2?"#ffd36acc":"#ff6a0066";c.lineWidth=k<2?2.5:1.5;c.shadowColor="#ff7a00";c.shadowBlur=14;c.stroke();}
-      c.font="14px serif";c.textAlign="center";c.textBaseline="middle";c.fillStyle="#ffc04d";
-      for(let i=0;i<64;i++){const[x,y,nx,ny]=pill(i/64+t/24000,24);c.save();c.translate(x,y);c.rotate(Math.atan2(ny,nx)+Math.PI/2);c.fillText(runes[i%runes.length],0,0);c.restore();}
-      for(let i=0;i<9;i++){const[x,y,nx,ny]=pill(t/1400+(i%3)/3+Math.random()*.03,38),v=1+Math.random()*3;sparks.push({x,y,vx:nx*v*.6-ny*v,vy:ny*v*.6+nx*v,life:1});}
-      c.shadowBlur=0;
-      for(let i=sparks.length-1;i>=0;i--){const s=sparks[i];s.x+=s.vx;s.y+=s.vy;s.vy+=.06;s.life-=.035;if(s.life<=0){sparks.splice(i,1);continue;}c.strokeStyle="hsla("+(20+s.life*30)+",100%,"+(50+s.life*30)+"%,"+s.life+")";c.lineWidth=1.6;c.beginPath();c.moveTo(s.x,s.y);c.lineTo(s.x-s.vx*3,s.y-s.vy*3);c.stroke();}
-      frame=requestAnimationFrame(draw);
-    };
-    frame=requestAnimationFrame(draw);
-    let timer;const close=()=>{if(closed)return;closed=true;clearTimeout(timer);el.classList.add("out");setTimeout(()=>{cancelAnimationFrame(frame);el.remove();},400);if(current?.element===el)current=null;};
-    el.querySelector(".pt-close").onclick=close;if(duration>0)timer=setTimeout(close,duration);
+    const el=document.createElement("div");
+    el.id="stark-riftgate-notification";
+    el.setAttribute("role","status");el.setAttribute("aria-live","polite");
+    el.style.cssText="position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:rgba(0,0,0,.76);overflow:hidden;isolation:isolate;";
+    const portal=document.createElement("iframe");
+    portal.src="/riftgate-portal.html";portal.title="Riftgate Sling Ring Portal";portal.setAttribute("aria-hidden","true");
+    portal.style.cssText="position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;z-index:0;";
+    const panel=document.createElement("div");
+    panel.style.cssText="position:relative;z-index:2;width:min(560px,calc(100vw - 36px));max-height:70vh;overflow:auto;padding:clamp(20px,4vw,38px);text-align:center;color:#fff4cc;background:linear-gradient(145deg,rgba(24,9,3,.92),rgba(5,3,10,.88));border:1px solid rgba(255,190,59,.72);border-radius:18px;box-shadow:0 0 28px rgba(255,132,20,.5),inset 0 0 28px rgba(255,150,30,.12);backdrop-filter:blur(9px);font-family:system-ui,-apple-system,sans-serif;";
+    const heading=document.createElement("div");heading.textContent="MESSAGE FROM "+String(from).toUpperCase();
+    heading.style.cssText="font-size:clamp(18px,3vw,26px);font-weight:900;letter-spacing:.12em;color:#ffd27b;text-shadow:0 0 14px rgba(255,151,35,.9);";
+    const divider=document.createElement("div");divider.style.cssText="height:1px;margin:16px auto;background:linear-gradient(90deg,transparent,#ffbe3b,transparent);";
+    const body=document.createElement("div");body.textContent=String(text);
+    body.style.cssText="font-size:clamp(16px,2.2vw,22px);line-height:1.5;font-weight:650;white-space:pre-wrap;overflow-wrap:anywhere;color:#fff7df;";
+    const closeButton=document.createElement("button");closeButton.type="button";closeButton.textContent="×";closeButton.setAttribute("aria-label","Close notification");
+    closeButton.style.cssText="position:absolute;top:10px;right:12px;z-index:4;width:38px;height:38px;border:1px solid rgba(255,190,59,.65);border-radius:50%;background:rgba(30,10,3,.88);color:#fff0c4;font-size:27px;line-height:1;cursor:pointer;";
+    panel.append(heading,divider,body);el.append(portal,panel,closeButton);document.body.appendChild(el);
+    let closed=false,timer;
+    const close=()=>{if(closed)return;closed=true;clearTimeout(timer);el.style.transition="opacity .35s ease";el.style.opacity="0";setTimeout(()=>el.remove(),380);if(current?.element===el)current=null;};
+    closeButton.addEventListener("click",close);if(duration>0)timer=setTimeout(close,duration);
     current={close,element:el};return current;
   };
 
