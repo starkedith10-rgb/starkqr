@@ -1817,70 +1817,96 @@ updateNavigation();
 
 
 <script>
-/* STARK SOLUTIONS - SAVYA MAGICAL PORTAL TELEGRAM NOTIFICATION */
+/* STARK SOLUTIONS - SAVYA CENTRE RIFTGATE TELEGRAM NOTIFICATION */
 (function () {
   const operator = String(sessionStorage.getItem("wms_user") || "").trim().toUpperCase();
   if (operator !== "SAVYA" || window.__starkSavyaTelegramPoller) return;
   window.__starkSavyaTelegramPoller = true;
 
-  const css = `
-  .pt{position:fixed;top:40px;right:12px;width:min(520px,calc(100vw - 24px));height:200px;z-index:2147483000;font-family:system-ui,sans-serif;animation:pt-in .7s cubic-bezier(.2,1.4,.4,1)}
-  .pt.out{animation:pt-out .35s ease-in forwards}
-  .pt canvas{position:absolute;inset:-30px;width:calc(100% + 60px);height:calc(100% + 60px);pointer-events:none}
-  .pt-card{position:absolute;inset:40px 34px;display:flex;align-items:center;gap:16px;padding:0 40px 0 22px;background:#0a0d16f2;border:2px solid #ffa126;border-radius:60px;color:#fff;box-shadow:0 0 18px #ff7a00,inset 0 0 22px #ff6a0055}
-  .pt-icon{flex:none;width:58px;height:58px;border-radius:50%;background:radial-gradient(circle,#123e65,#06182b);border:2px solid #36baff;box-shadow:0 0 12px #00aaff,0 0 22px #008cff,inset 0 0 15px #00baff55;display:grid;place-items:center;overflow:hidden}
-  .pt-icon img{width:43px;height:43px;object-fit:contain;display:block;filter:drop-shadow(0 0 5px #00baff) drop-shadow(0 0 10px #008cff)}
-  .pt-content{flex:1;min-width:0}
-  .pt-title{font:italic 900 clamp(15px,4.4vw,23px)/1.15 system-ui,sans-serif;text-transform:uppercase;background:linear-gradient(#fff3b0,#ffa012);-webkit-background-clip:text;background-clip:text;color:transparent}
-  .pt-text{margin-top:6px;font-size:clamp(13px,3.6vw,17px);overflow-wrap:anywhere;white-space:pre-line;color:#fff}
-  .pt-close{position:absolute;right:16px;top:14px;border:0;background:none;color:#ddd;font-size:22px;cursor:pointer;padding:0}
-  .pt-close:hover{color:#ffbd69}
-  @keyframes pt-in{from{transform:scale(.1) rotate(-25deg);opacity:0;filter:brightness(3)}to{transform:scale(1);opacity:1;filter:brightness(1)}}
-  @keyframes pt-out{to{transform:scale(.1) rotate(25deg);opacity:0;filter:brightness(3)}}
-  @media(max-width:520px){.pt{height:170px;top:30px}.pt-card{inset:35px 18px;gap:10px;padding:0 32px 0 13px}.pt-icon{width:43px;height:43px}.pt-icon img{width:32px;height:32px}.pt-close{right:11px;top:10px}}
-  @media(prefers-reduced-motion:reduce){.pt,.pt.out{animation-duration:.01s}} `;
+  const css = '.pt-overlay{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:18px;background:rgba(0,0,0,.34);backdrop-filter:blur(2px);opacity:0;animation:pt-overlay-in .35s ease-out forwards;font-family:system-ui,-apple-system,sans-serif}.pt-portal{position:relative;width:min(78vw,520px);width:min(520px,calc(100vw - 28px));aspect-ratio:1/1;max-height:82vh;display:grid;place-items:center;isolation:isolate;transform:scale(.12) rotate(-22deg);opacity:0;animation:pt-portal-open .85s cubic-bezier(.16,1.25,.32,1) .05s forwards}.pt-portal canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}.pt-core{position:relative;width:57%;aspect-ratio:1;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8%;color:#fff8df;background:radial-gradient(circle at 48% 42%,rgba(75,30,8,.96),rgba(20,8,4,.97) 58%,rgba(3,2,2,.97));border:1px solid rgba(255,191,76,.55);box-shadow:0 0 24px #ff7b00aa,0 0 65px #ff5b0066,inset 0 0 32px #ff8b1b33;overflow:hidden}.pt-core:before{content:"";position:absolute;inset:7%;border:1px solid rgba(255,196,92,.28);border-radius:50%;box-shadow:inset 0 0 25px #ff8b1830;pointer-events:none}.pt-title{position:relative;font:italic 900 clamp(14px,3.1vw,23px)/1.15 system-ui,sans-serif;letter-spacing:.055em;text-transform:uppercase;color:#ffe2a0;text-shadow:0 0 8px #ff9b27,0 0 18px #ff5b00;margin-bottom:12px}.pt-divider{width:64%;height:1px;background:linear-gradient(90deg,transparent,#ffc45e,transparent);box-shadow:0 0 8px #ff8b19;margin-bottom:12px}.pt-text{position:relative;max-width:100%;font-size:clamp(13px,2.6vw,18px);line-height:1.45;overflow-wrap:anywhere;white-space:pre-line;color:#fff;text-shadow:0 1px 5px #000}.pt-sign{position:relative;margin-top:12px;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#ffc66b}.pt-close{position:absolute;right:9%;top:9%;z-index:5;width:36px;height:36px;border:1px solid #ffc05b88;border-radius:50%;background:#100904dd;color:#fff1d2;font-size:23px;line-height:1;cursor:pointer;box-shadow:0 0 12px #ff7b00aa}.pt-close:hover{background:#512006;color:#fff}.pt-overlay.out{animation:pt-overlay-out .38s ease-in forwards}.pt-overlay.out .pt-portal{animation:pt-portal-close .38s ease-in forwards}@keyframes pt-overlay-in{to{opacity:1}}@keyframes pt-portal-open{0%{transform:scale(.12) rotate(-22deg);opacity:0;filter:brightness(3)}70%{opacity:1}100%{transform:scale(1) rotate(0);opacity:1;filter:brightness(1)}}@keyframes pt-overlay-out{to{opacity:0}}@keyframes pt-portal-close{to{transform:scale(.08) rotate(25deg);opacity:0;filter:brightness(3)}}@media(max-width:600px){.pt-portal{width:min(94vw,470px);max-height:76vh}.pt-core{width:59%;padding:7%}.pt-title{font-size:clamp(13px,4vw,19px);margin-bottom:8px}.pt-divider{margin-bottom:8px}.pt-text{font-size:clamp(12px,3.5vw,16px)}.pt-sign{margin-top:8px;font-size:9px}.pt-close{width:32px;height:32px;font-size:20px}}@media(prefers-reduced-motion:reduce){.pt-overlay,.pt-portal,.pt-overlay.out,.pt-overlay.out .pt-portal{animation-duration:.01ms;animation-delay:0ms}}';
   if (!document.getElementById("stark-portal-style")) {
-    const style=document.createElement("style"); style.id="stark-portal-style"; style.textContent=css; document.head.appendChild(style);
+    const style=document.createElement("style");
+    style.id="stark-portal-style";
+    style.textContent=css;
+    document.head.appendChild(style);
   }
 
   let current=null;
   window.showPortalMessage=({from="STARK",text="",duration=8000}={})=>{
     current?.close();
-    const el=document.createElement("div"); el.className="pt"; el.setAttribute("role","status"); el.setAttribute("aria-live","polite");
-    el.innerHTML='<canvas></canvas><div class="pt-card"><div class="pt-icon"><img src="https://www.freepnglogos.com/uploads/avengers-png-logo/avengers-logo-transparent-png-image-download-2.png" alt="Avengers logo"></div><div class="pt-content"><div class="pt-title"></div><div class="pt-text"></div></div><button class="pt-close" type="button" aria-label="Close notification">×</button></div>';
+    const el=document.createElement("div");
+    el.className="pt-overlay";
+    el.setAttribute("role","status");
+    el.setAttribute("aria-live","polite");
+    el.innerHTML='<div class="pt-portal"><canvas aria-hidden="true"></canvas><div class="pt-core"><div class="pt-title"></div><div class="pt-divider"></div><div class="pt-text"></div><div class="pt-sign"></div></div><button class="pt-close" type="button" aria-label="Close notification">×</button></div>';
     el.querySelector(".pt-title").textContent="MESSAGE FROM "+from;
-    el.querySelector(".pt-text").textContent="“"+text+"”\n- "+from;
+    el.querySelector(".pt-text").textContent=String(text);
+    el.querySelector(".pt-sign").textContent="— "+from;
     document.body.appendChild(el);
 
-    const cv=el.querySelector("canvas"),c=cv.getContext("2d"),W=el.offsetWidth+60,H=el.offsetHeight+60,d=window.devicePixelRatio||1;
-    cv.width=W*d;cv.height=H*d;c.scale(d,d);
-    const pill=(u,inset)=>{
-      const r=H/2-inset,s=W-2*inset-2*r,L=2*s+2*Math.PI*r;let p=(((u%1)+1)%1)*L;
-      const x0=inset+r,x1=x0+s,cy=H/2;
-      if(p<s)return[x0+p,cy-r,0,-1];p-=s;
-      if(p<Math.PI*r){const a=p/r-Math.PI/2;return[x1+Math.cos(a)*r,cy+Math.sin(a)*r,Math.cos(a),Math.sin(a)];}
-      p-=Math.PI*r;if(p<s)return[x1-p,cy+r,0,1];
-      const a=(p-s)/r+Math.PI/2;return[x0+Math.cos(a)*r,cy+Math.sin(a)*r,Math.cos(a),Math.sin(a)];
-    };
-    const runes="ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ";
-    const sparks=[];let frame=0,closed=false;
-    const draw=t=>{
-      if(closed)return;c.clearRect(0,0,W,H);c.globalCompositeOperation="lighter";
-      for(let k=0;k<7;k++){c.beginPath();for(let i=0;i<=160;i++){const u=i/160,[x,y,nx,ny]=pill(u,40+k*2),j=Math.sin(u*75+t/130+k*2)*3+Math.random()*3;c[i?"lineTo":"moveTo"](x+nx*j,y+ny*j);}c.strokeStyle=k<2?"#ffd36acc":"#ff6a0066";c.lineWidth=k<2?2.5:1.5;c.shadowColor="#ff7a00";c.shadowBlur=14;c.stroke();}
-      c.font="14px serif";c.textAlign="center";c.textBaseline="middle";c.fillStyle="#ffc04d";
-      for(let i=0;i<64;i++){const[x,y,nx,ny]=pill(i/64+t/24000,24);c.save();c.translate(x,y);c.rotate(Math.atan2(ny,nx)+Math.PI/2);c.fillText(runes[i%runes.length],0,0);c.restore();}
-      for(let i=0;i<9;i++){const[x,y,nx,ny]=pill(t/1400+(i%3)/3+Math.random()*.03,38),v=1+Math.random()*3;sparks.push({x,y,vx:nx*v*.6-ny*v,vy:ny*v*.6+nx*v,life:1});}
-      c.shadowBlur=0;
-      for(let i=sparks.length-1;i>=0;i--){const s=sparks[i];s.x+=s.vx;s.y+=s.vy;s.vy+=.06;s.life-=.035;if(s.life<=0){sparks.splice(i,1);continue;}c.strokeStyle="hsla("+(20+s.life*30)+",100%,"+(50+s.life*30)+"%,"+s.life+")";c.lineWidth=1.6;c.beginPath();c.moveTo(s.x,s.y);c.lineTo(s.x-s.vx*3,s.y-s.vy*3);c.stroke();}
+    const cv=el.querySelector("canvas"),ctx=cv.getContext("2d");
+    const size=Math.min(560,Math.max(300,el.querySelector(".pt-portal").clientWidth));
+    const d=Math.min(window.devicePixelRatio||1,2);
+    cv.width=size*d;cv.height=size*d;ctx.scale(d,d);
+    const cx=size/2,cy=size/2,R=size*.405;
+    const runes="ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ◈◇✦✧⬟⬢";
+    const sparks=[];
+    let frame=0,closed=false,last=0,angle=0;
+    const draw=now=>{
+      if(closed)return;
+      const dt=Math.min((now-last)/1000||0,.04);last=now;angle+=dt*.42;
+      ctx.clearRect(0,0,size,size);
+      ctx.save();ctx.translate(cx,cy);ctx.globalCompositeOperation="lighter";
+      const glow=ctx.createRadialGradient(0,0,R*.55,0,0,R*1.2);
+      glow.addColorStop(0,"rgba(255,100,0,.02)");glow.addColorStop(.72,"rgba(255,112,0,.09)");glow.addColorStop(1,"rgba(255,112,0,0)");
+      ctx.fillStyle=glow;ctx.beginPath();ctx.arc(0,0,R*1.2,0,Math.PI*2);ctx.fill();
+      for(let ring=0;ring<4;ring++){
+        const rr=R*(.78+ring*.075),rot=angle*(ring%2?-.72:1)+ring*.31;
+        ctx.beginPath();ctx.arc(0,0,rr,rot,rot+Math.PI*2);
+        ctx.strokeStyle=ring<2?"rgba(255,211,116,.9)":"rgba(255,105,20,.58)";
+        ctx.lineWidth=ring===0?3:1.4;ctx.shadowColor="#ff7a00";ctx.shadowBlur=ring===0?19:10;ctx.stroke();
+      }
+      ctx.shadowBlur=0;
+      for(let poly=0;poly<2;poly++){
+        const sides=poly?12:8,rr=R*(poly?.91:.83),rot=angle*(poly?-.55:.8);
+        ctx.beginPath();
+        for(let i=0;i<sides;i++){const a=rot+i*Math.PI*2/sides,px=Math.cos(a)*rr,py=Math.sin(a)*rr;i?ctx.lineTo(px,py):ctx.moveTo(px,py);}
+        ctx.closePath();ctx.strokeStyle="rgba(255,190,83,.48)";ctx.lineWidth=1.2;ctx.stroke();
+      }
+      ctx.font="600 13px serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle="#ffd27b";
+      for(let i=0;i<64;i++){
+        const a=i*Math.PI*2/64-angle*(i%2?1:-1),rr=R*(.91+.018*Math.sin(now*.002+i));
+        ctx.save();ctx.translate(Math.cos(a)*rr,Math.sin(a)*rr);ctx.rotate(a+Math.PI/2);ctx.fillText(runes[i%runes.length],0,0);ctx.restore();
+      }
+      for(let i=0;i<5;i++){
+        const a=Math.random()*Math.PI*2,rr=R*(.84+Math.random()*.16),px=Math.cos(a)*rr,py=Math.sin(a)*rr,speed=1.2+Math.random()*2.8;
+        sparks.push({x:px,y:py,vx:Math.cos(a+Math.PI/2)*speed,vy:Math.sin(a+Math.PI/2)*speed,life:1});
+      }
+      for(let i=sparks.length-1;i>=0;i--){
+        const p=sparks[i];p.x+=p.vx;p.y+=p.vy;p.life-=.025;
+        if(p.life<=0){sparks.splice(i,1);continue;}
+        ctx.strokeStyle="rgba(255,"+Math.floor(125+110*p.life)+","+Math.floor(35+120*p.life)+","+p.life+")";
+        ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-p.vx*3,p.y-p.vy*3);ctx.stroke();
+      }
+      ctx.restore();
       frame=requestAnimationFrame(draw);
     };
     frame=requestAnimationFrame(draw);
-    let timer;const close=()=>{if(closed)return;closed=true;clearTimeout(timer);el.classList.add("out");setTimeout(()=>{cancelAnimationFrame(frame);el.remove();},400);if(current?.element===el)current=null;};
-    el.querySelector(".pt-close").onclick=close;if(duration>0)timer=setTimeout(close,duration);
+
+    let timer;
+    const close=()=>{
+      if(closed)return;closed=true;clearTimeout(timer);el.classList.add("out");
+      setTimeout(()=>{cancelAnimationFrame(frame);el.remove();},400);
+      if(current?.element===el)current=null;
+    };
+    el.querySelector(".pt-close").onclick=close;
+    el.addEventListener("click",e=>{if(e.target===el)close();});
+    if(duration>0)timer=setTimeout(close,duration);
     current={close,element:el};return current;
   };
 
   // Telegram queue polling - SAVYA only, on every supported work page.
+
   const endpoint="https://starkqr-oq7x.onrender.com/api/messages/savya";
   const cursorKey="stark_savya_message_cursor";
   let cursor=Number(sessionStorage.getItem(cursorKey)||0),stopped=false,busy=false;
