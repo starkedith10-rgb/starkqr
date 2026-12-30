@@ -1,31 +1,408 @@
-/* STARK SOLUTIONS - SAVYA ORIGINAL RIFTGATE TELEGRAM NOTIFICATION */
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="access-guard.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>STARK QR - Accept</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Arial,Helvetica,sans-serif}
+:root{color-scheme:dark}
+body{min-height:100vh;background:radial-gradient(circle at 75% 5%,rgba(0,126,255,.13),transparent 32%),#07111f;color:#eaf4ff;padding:22px}
+.page{max-width:1250px;margin:0 auto}
+.top{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:22px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#087eff,#00b8ff);display:grid;place-items:center;font-size:20px}
+h1{font-size:24px;letter-spacing:.5px}
+.sub{color:#7fa5c4;font-size:12px;margin-top:4px}
+.top-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.user-badge{border:1px solid rgba(76,170,235,.25);background:#102840;color:#bfe5ff;padding:10px 13px;border-radius:8px;font-size:12px;font-weight:bold}
+.back{border:1px solid rgba(76,170,235,.25);background:#102840;color:#bfe5ff;padding:10px 15px;border-radius:8px;text-decoration:none;font-weight:bold}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,.85fr);gap:18px}
+.panel{background:linear-gradient(145deg,#0d1e31,#091625);border:1px solid rgba(78,159,218,.2);border-radius:15px;padding:20px;box-shadow:0 10px 28px rgba(0,0,0,.2);min-width:0}
+.panel h2{font-size:15px;margin-bottom:13px;color:#d9efff}
+.hint{font-size:12px;color:#82a4bf;line-height:1.6;margin-bottom:12px}
+textarea{width:100%;min-height:340px;resize:vertical;background:#061321;color:#e8f5ff;border:1px solid #244967;border-radius:10px;padding:14px;outline:none;font:13px/1.55 Consolas,monospace}
+textarea:focus{border-color:#28aaff;box-shadow:0 0 0 3px rgba(40,170,255,.1)}
+.controls{display:flex;gap:9px;flex-wrap:wrap;margin-top:13px}
+button{border:0;border-radius:8px;padding:11px 15px;font-weight:bold;cursor:pointer;transition:.18s}
+button:hover{transform:translateY(-1px);filter:brightness(1.12)}
+.primary{background:linear-gradient(90deg,#087eff,#00b8ff);color:white}
+.secondary{background:#173650;color:#c5e7ff;border:1px solid #285578}
+.danger{background:#54202b;color:#ffc2c8;border:1px solid #813541}
+button:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.status{margin-top:12px;min-height:18px;color:#76d9a4;font-size:12px}
+.qr-area{display:flex;flex-direction:column;align-items:center}
+.qr-settings{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:-2px 0 16px}
+.qr-settings label{font-size:10px;font-weight:bold;letter-spacing:.8px;color:#7fa7bf}
+.qr-settings select{height:36px;min-width:170px;border:1px solid #21435d;border-radius:7px;background:#081522;color:#dff7ff;padding:0 10px;font-size:12px;outline:none}
+.qr-settings select:focus{border-color:#28aaff;box-shadow:0 0 0 2px rgba(40,170,255,.1)}
+.qr-frame{width:290px;height:290px;background:#fff;border-radius:12px;padding:12px;display:grid;place-items:center;max-width:100%;transition:width .15s,height .15s}
+#qrcode{width:266px;height:266px;display:grid;place-items:center}
+#qrcode img,#qrcode canvas{max-width:100%;max-height:100%;image-rendering:pixelated}
+.empty{color:#607f99;text-align:center;font-size:12px;padding:20px}
+.page-info{margin-top:16px;text-align:center}
+.page-count{font-size:18px;font-weight:800;color:#58c5ff}
+.page-meta{font-size:11px;color:#83a5bf;margin-top:5px}
+.nav{display:flex;gap:10px;width:100%;margin-top:15px}
+.nav button{flex:1}
+.payload{width:100%;margin-top:16px}
+.payload summary{cursor:pointer;color:#8fcfff;font-size:12px;font-weight:bold}
+.payload pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:170px;overflow:auto;background:#061321;border:1px solid #1d3b55;border-radius:8px;padding:10px;margin-top:8px;color:#a9cde6;font:11px/1.5 Consolas,monospace}
+.rules{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.rule{background:rgba(24,67,101,.35);border:1px solid rgba(70,150,210,.15);border-radius:8px;padding:10px;text-align:center}
+.rule strong{display:block;color:#55c1ff;font-size:16px}
+.rule span{font-size:10px;color:#84a6c0}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.qr-frame{width:270px;height:270px}#qrcode{width:246px;height:246px}}
+@media(max-width:520px){body{padding:12px}.panel{padding:14px}h1{font-size:20px}textarea{min-height:260px}.rules{grid-template-columns:1fr}}
+</style>
+
+<!-- STARK QR: basic source-view deterrent (not a security boundary) -->
+<script id="stark-source-view-deterrent">
+(function () {
+  'use strict';
+  document.addEventListener('contextmenu', function (event) {
+    event.preventDefault();
+  }, true);
+  document.addEventListener('keydown', function (event) {
+    var key = (event.key || '').toLowerCase();
+    if (event.ctrlKey && !event.shiftKey && key === 'u') {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }, true);
+})();
+</script>
+  <script src="/auto-update.js" defer></script>
+</head>
+<body>
+<div class="page">
+<header class="top">
+  <div class="brand"><div class="logo"><i class="fa-solid fa-qrcode"></i></div><div><h1>ACCEPT</h1><div class="sub">TAB + Ctrl+A line formatter · multi-QR navigator</div></div></div>
+  <div class="top-right">
+    <div class="user-badge" id="userBadge"><i class="fa-solid fa-user"></i> USER</div>
+    <a class="back" href="index.html"><i class="fa-solid fa-arrow-left"></i> Dashboard</a>
+  </div>
+</header>
+<div class="layout">
+  <section class="panel">
+    <h2><i class="fa-solid fa-list"></i> Input Data</h2>
+    <p class="hint">Paste or type one record per line. Each completed line is encoded as <b>line + TAB + Ctrl+A</b>. Every QR page starts with Ctrl+A.</p>
+    <textarea id="inputData" spellcheck="false" placeholder="Paste your data here&#10;One record per line&#10;Another record..."></textarea>
+    <div class="controls">
+      <button class="primary" id="generateBtn"><i class="fa-solid fa-qrcode"></i> Generate QR</button>
+      <button class="secondary" id="clearBtn"><i class="fa-solid fa-eraser"></i> Clear</button>
+      <button class="secondary" id="copyBtn" disabled><i class="fa-regular fa-copy"></i> Copy Payload</button>
+    </div>
+    <div class="status" id="status" role="status">Ready. Strict maximum: 1,200 characters per QR, including Ctrl+A and TAB.</div>
+    <div class="rules">
+      <div class="rule"><strong>^A</strong><span>First in every QR</span></div>
+      <div class="rule"><strong>TAB + ^A</strong><span>After every line</span></div>
+      <div class="rule"><strong>1,200</strong><span>Maximum total chars / QR</span></div>
+    </div>
+  </section>
+  <section class="panel">
+    <h2><i class="fa-solid fa-qrcode"></i> QR Settings & Preview</h2>
+    <div class="qr-settings">
+      <label for="qrSize">QR SIZE</label>
+      <select id="qrSize">
+        <option value="200">Small · 200 px</option>
+        <option value="266" selected>Medium · 266 px</option>
+        <option value="320">Large · 320 px</option>
+        <option value="400">Extra Large · 400 px</option>
+        <option value="500">Maximum · 500 px</option>
+      </select>
+      <button class="secondary" id="refreshQRBtn" type="button"><i class="fa-solid fa-rotate"></i> Refresh QR</button>
+    </div>
+    <div class="qr-area">
+      <div class="qr-frame" id="qrFrame"><div id="qrcode"><div class="empty">Generate QR codes to preview</div></div></div>
+      <div class="page-info">
+        <div class="page-count" id="pageCount">0 / 0</div>
+        <div class="page-meta" id="pageMeta">No QR generated</div>
+      </div>
+      <div class="nav">
+        <button class="secondary" id="prevBtn" disabled><i class="fa-solid fa-chevron-left"></i> Prev</button>
+        <button class="secondary" id="nextBtn" disabled>Next <i class="fa-solid fa-chevron-right"></i></button>
+      </div>
+      <details class="payload">
+        <summary>Show current QR payload (control characters shown visibly)</summary>
+        <pre id="payloadPreview">No payload</pre>
+      </details>
+    </div>
+  </section>
+</div>
+</div>
+<script src="logger.js"></script>
+<script>
+(function(){
+"use strict";
+
+// Match the login session used by the other STARK QR pages.
+var loggedInUser=sessionStorage.getItem("wms_user");
+if(!loggedInUser){
+    window.location.replace("login.html");
+    return;
+}
+document.getElementById("userBadge").innerHTML='<i class="fa-solid fa-user"></i> '+loggedInUser.replace(/[&<>"']/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];});
+if(typeof trackPage==="function") trackPage("ACCEPT PAGE OPEN");
+var LIMIT=1200;
+var START_A="\x01";
+var TAB="\t";
+var END_A="\x01";
+var pages=[];
+var currentPage=0;
+var qrInstance=null;
+var qrSizeSelect=document.getElementById("qrSize");
+var qrFrame=document.getElementById("qrFrame");
+var refreshQRBtn=document.getElementById("refreshQRBtn");
+
+var input=document.getElementById("inputData");
+var qrBox=document.getElementById("qrcode");
+var statusEl=document.getElementById("status");
+var pageCount=document.getElementById("pageCount");
+var pageMeta=document.getElementById("pageMeta");
+var payloadPreview=document.getElementById("payloadPreview");
+var prevBtn=document.getElementById("prevBtn");
+var nextBtn=document.getElementById("nextBtn");
+var copyBtn=document.getElementById("copyBtn");
+
+function splitIntoPages(text){
+    var lines=text.replace(/\r\n?/g,"\n").split("\n");
+    var chunks=[];
+    var current=START_A;
+
+    // Ignore only the final empty element caused by a trailing newline.
+    if(lines.length && lines[lines.length-1]==="" && /\n$/.test(text)) lines.pop();
+
+    for(var i=0;i<lines.length;i++){
+        // A record is indivisible: line + TAB + Ctrl+A.
+        var record=lines[i]+TAB+END_A;
+
+        // The page's leading Ctrl+A also counts toward the 1,200-char limit.
+        if(START_A.length+record.length>LIMIT){
+            return {
+                error:"Line "+(i+1)+" is too long ("+(START_A.length+record.length)+
+                      " characters including control characters). Maximum allowed for one line is "+
+                      (LIMIT-START_A.length-TAB.length-END_A.length)+" characters."
+            };
+        }
+
+        if(current.length+record.length>LIMIT){
+            chunks.push(current);
+            current=START_A;
+        }
+
+        current+=record;
+    }
+
+    if(current.length>START_A.length || chunks.length===0) chunks.push(current);
+    return {pages:chunks};
+}
+
+function visibleControls(value){
+    return value.replace(/\x01/g,"[Ctrl+A / ^A]").replace(/\t/g,"[TAB]").replace(/\n/g,"[LINE BREAK]");
+}
+
+function renderPage(){
+    if(!pages.length) return;
+    var payload=pages[currentPage];
+    var selectedSize=parseInt(qrSizeSelect.value,10)||266;
+    qrBox.innerHTML="";
+    qrInstance=null;
+    qrFrame.style.width=(selectedSize+24)+"px";
+    qrFrame.style.height=(selectedSize+24)+"px";
+    qrBox.style.width=selectedSize+"px";
+    qrBox.style.height=selectedSize+"px";
+
+    try{
+        qrInstance=new QRCode(qrBox,{
+            text:payload,
+            width:selectedSize,
+            height:selectedSize,
+            colorDark:"#000000",
+            colorLight:"#ffffff",
+            correctLevel:QRCode.CorrectLevel.L
+        });
+        // Prevent the encoded payload from appearing as a hover tooltip.
+        qrBox.removeAttribute("title");
+        qrBox.setAttribute("aria-label","Generated QR code");
+        qrBox.querySelectorAll("*").forEach(function(node){
+            node.removeAttribute("title");
+            if(node.tagName==="IMG"){
+                node.alt="QR code";
+                node.setAttribute("aria-label","QR code");
+            }
+        });
+    }catch(err){
+        qrBox.innerHTML='<div class="empty">QR generation failed. Try a shorter input line.</div>';
+        statusEl.textContent="QR error: "+err.message;
+        statusEl.style.color="#ff858d";
+        return;
+    }
+
+    pageCount.textContent=(currentPage+1)+" / "+pages.length;
+    pageMeta.textContent=payload.length+" characters · "+selectedSize+" × "+selectedSize+" px · starts with Ctrl+A";
+    payloadPreview.textContent=visibleControls(payload);
+    prevBtn.disabled=currentPage===0;
+    nextBtn.disabled=currentPage===pages.length-1;
+    copyBtn.disabled=false;
+}
+
+function generate(){
+    var value=input.value;
+    if(!value.trim()){
+        statusEl.textContent="Please enter at least one line of data.";
+        statusEl.style.color="#ff9a9f";
+        input.focus();
+        return;
+    }
+    if(typeof track==="function") track("ACCEPT GENERATE QR");
+    var result=splitIntoPages(value);
+    if(result.error){
+        pages=[];
+        currentPage=0;
+        qrBox.innerHTML='<div class="empty">Line exceeds the QR capacity</div>';
+        pageCount.textContent="0 / 0";
+        pageMeta.textContent="Input needs correction";
+        payloadPreview.textContent="No payload";
+        prevBtn.disabled=true;
+        nextBtn.disabled=true;
+        copyBtn.disabled=true;
+        statusEl.style.color="#ff9a9f";
+        statusEl.textContent=result.error+" No line was split. Shorten that line and generate again.";
+        return;
+    }
+    pages=result.pages;
+    currentPage=0;
+    renderPage();
+    statusEl.style.color="#76d9a4";
+    statusEl.textContent="Generated "+pages.length+" QR code(s). Strict maximum: 1,200 characters per QR, including all control characters. Complete lines are never split.";
+}
+
+document.getElementById("generateBtn").addEventListener("click",generate);
+qrSizeSelect.addEventListener("change",function(){if(typeof track==="function")track("ACCEPT QR SIZE CHANGE");if(pages.length)renderPage();});
+refreshQRBtn.addEventListener("click",function(){if(pages.length)renderPage();});
+document.getElementById("clearBtn").addEventListener("click",function(){
+    if(typeof track==="function") track("ACCEPT CLEAR DATA");
+    input.value="";
+    pages=[];
+    currentPage=0;
+    qrBox.innerHTML='<div class="empty">Generate QR codes to preview</div>';
+    pageCount.textContent="0 / 0";
+    pageMeta.textContent="No QR generated";
+    payloadPreview.textContent="No payload";
+    statusEl.textContent="Cleared. Ready for new data.";
+    statusEl.style.color="#76d9a4";
+    prevBtn.disabled=true;
+    nextBtn.disabled=true;
+    copyBtn.disabled=true;
+    input.focus();
+});
+prevBtn.addEventListener("click",function(){
+    if(currentPage>0){currentPage--;if(typeof track==="function")track("ACCEPT PREVIOUS QR");renderPage();}
+});
+nextBtn.addEventListener("click",function(){
+    if(currentPage<pages.length-1){currentPage++;if(typeof track==="function")track("ACCEPT NEXT QR");renderPage();}
+});
+copyBtn.addEventListener("click",function(){
+    if(!pages.length)return;
+    if(typeof track==="function")track("ACCEPT COPY PAYLOAD");
+    var payload=pages[currentPage];
+    if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(payload).then(function(){
+            statusEl.textContent="Current QR payload copied with actual TAB and Ctrl+A control characters.";
+            statusEl.style.color="#76d9a4";
+        }).catch(function(){fallbackCopy(payload);});
+    }else fallbackCopy(payload);
+});
+function fallbackCopy(value){
+    var temp=document.createElement("textarea");
+    temp.value=value;
+    document.body.appendChild(temp);
+    temp.select();
+    try{
+        document.execCommand("copy");
+        statusEl.textContent="Current QR payload copied.";
+        statusEl.style.color="#76d9a4";
+    }catch(e){
+        statusEl.textContent="Copy was blocked by the browser.";
+        statusEl.style.color="#ff9a9f";
+    }
+    temp.remove();
+}
+input.addEventListener("keydown",function(e){
+    if((e.ctrlKey||e.metaKey)&&e.key==="Enter")generate();
+});
+})();
+</script>
+
+<script>
+/* STARK SOLUTIONS - SAVYA MAGICAL PORTAL TELEGRAM NOTIFICATION */
 (function () {
   const operator = String(sessionStorage.getItem("wms_user") || "").trim().toUpperCase();
   if (operator !== "SAVYA" || window.__starkSavyaTelegramPoller) return;
   window.__starkSavyaTelegramPoller = true;
-  const css = '.pt-overlay{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:12px;background:rgba(0,0,0,.38);backdrop-filter:blur(3px);font-family:system-ui,-apple-system,sans-serif}.pt-portal{position:relative;width:min(82vw,520px,calc(100vh - 30px));aspect-ratio:1;display:grid;place-items:center;isolation:isolate;overflow:visible}.pt-engine{position:absolute;inset:0;width:100%;height:100%;border:0;clip-path:circle(34% at 50% 50%);pointer-events:none;z-index:0}.pt-core{position:relative;z-index:2;width:57%;aspect-ratio:1;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8%;color:#fff8df;background:radial-gradient(circle at 48% 42%,rgba(50,20,7,.94),rgba(12,5,3,.96) 65%,rgba(3,2,2,.98));border:1px solid rgba(255,191,76,.55);box-shadow:0 0 24px #ff7b00aa,0 0 65px #ff5b0066,inset 0 0 32px #ff8b1b33;overflow:hidden}.pt-title{position:relative;font:italic 900 clamp(13px,2.8vw,21px)/1.15 system-ui,sans-serif;letter-spacing:.055em;text-transform:uppercase;color:#ffe2a0;text-shadow:0 0 8px #ff9b27,0 0 18px #ff5b00;margin-bottom:10px}.pt-divider{width:64%;height:1px;background:linear-gradient(90deg,transparent,#ffc45e,transparent);margin-bottom:10px}.pt-text{position:relative;max-width:100%;font-size:clamp(12px,2.4vw,17px);line-height:1.4;overflow-wrap:anywhere;white-space:pre-line;color:#fff}.pt-sign{position:relative;margin-top:10px;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#ffc66b}.pt-close{position:absolute;right:20%;top:20%;z-index:5;width:34px;height:34px;border:1px solid #ffc05b88;border-radius:50%;background:#100904dd;color:#fff1d2;font-size:22px;cursor:pointer}.pt-overlay.out{opacity:0;transition:opacity .38s ease}.pt-overlay.out .pt-portal{transform:scale(.08) rotate(25deg);opacity:0;transition:transform .38s ease,opacity .38s ease}@media(max-width:600px){.pt-portal{width:min(94vw,470px,calc(100vh - 24px))}.pt-core{width:59%;padding:7%}.pt-title{font-size:clamp(12px,3.8vw,18px);margin-bottom:7px}.pt-text{font-size:clamp(11px,3.3vw,15px)}.pt-sign{margin-top:7px;font-size:9px}.pt-close{width:30px;height:30px;font-size:19px}}';
-  if (!document.getElementById("stark-portal-style")) { const style=document.createElement("style"); style.id="stark-portal-style"; style.textContent=css; document.head.appendChild(style); }
+
+  const css = `
+  .pt{position:fixed;top:40px;right:12px;width:min(520px,calc(100vw - 24px));height:200px;z-index:2147483000;font-family:system-ui,sans-serif;animation:pt-in .7s cubic-bezier(.2,1.4,.4,1)}
+  .pt.out{animation:pt-out .35s ease-in forwards}
+  .pt canvas{position:absolute;inset:-30px;width:calc(100% + 60px);height:calc(100% + 60px);pointer-events:none}
+  .pt-card{position:absolute;inset:40px 34px;display:flex;align-items:center;gap:16px;padding:0 40px 0 22px;background:#0a0d16f2;border:2px solid #ffa126;border-radius:60px;color:#fff;box-shadow:0 0 18px #ff7a00,inset 0 0 22px #ff6a0055}
+  .pt-icon{flex:none;width:58px;height:58px;border-radius:50%;background:radial-gradient(circle,#123e65,#06182b);border:2px solid #36baff;box-shadow:0 0 12px #00aaff,0 0 22px #008cff,inset 0 0 15px #00baff55;display:grid;place-items:center;overflow:hidden}
+  .pt-icon img{width:43px;height:43px;object-fit:contain;display:block;filter:drop-shadow(0 0 5px #00baff) drop-shadow(0 0 10px #008cff)}
+  .pt-content{flex:1;min-width:0}
+  .pt-title{font:italic 900 clamp(15px,4.4vw,23px)/1.15 system-ui,sans-serif;text-transform:uppercase;background:linear-gradient(#fff3b0,#ffa012);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .pt-text{margin-top:6px;font-size:clamp(13px,3.6vw,17px);overflow-wrap:anywhere;white-space:pre-line;color:#fff}
+  .pt-close{position:absolute;right:16px;top:14px;border:0;background:none;color:#ddd;font-size:22px;cursor:pointer;padding:0}
+  .pt-close:hover{color:#ffbd69}
+  @keyframes pt-in{from{transform:scale(.1) rotate(-25deg);opacity:0;filter:brightness(3)}to{transform:scale(1);opacity:1;filter:brightness(1)}}
+  @keyframes pt-out{to{transform:scale(.1) rotate(25deg);opacity:0;filter:brightness(3)}}
+  @media(max-width:520px){.pt{height:170px;top:30px}.pt-card{inset:35px 18px;gap:10px;padding:0 32px 0 13px}.pt-icon{width:43px;height:43px}.pt-icon img{width:32px;height:32px}.pt-close{right:11px;top:10px}}
+  @media(prefers-reduced-motion:reduce){.pt,.pt.out{animation-duration:.01s}} `;
+  if (!document.getElementById("stark-portal-style")) {
+    const style=document.createElement("style"); style.id="stark-portal-style"; style.textContent=css; document.head.appendChild(style);
+  }
+
   let current=null;
   window.showPortalMessage=({from="STARK",text="",duration=8000}={})=>{
     current?.close();
-    const el=document.createElement("div"); el.className="pt-overlay"; el.setAttribute("role","status"); el.setAttribute("aria-live","polite");
-    el.innerHTML='<div class="pt-portal"><iframe class="pt-engine" title="Original Riftgate portal animation" sandbox="allow-scripts"></iframe><div class="pt-core"><div class="pt-title"></div><div class="pt-divider"></div><div class="pt-text"></div><div class="pt-sign"></div></div><button class="pt-close" type="button" aria-label="Close notification">×</button></div>';
+    const el=document.createElement("div"); el.className="pt"; el.setAttribute("role","status"); el.setAttribute("aria-live","polite");
+    el.innerHTML='<canvas></canvas><div class="pt-card"><div class="pt-icon"><img src="https://www.freepnglogos.com/uploads/avengers-png-logo/avengers-logo-transparent-png-image-download-2.png" alt="Avengers logo"></div><div class="pt-content"><div class="pt-title"></div><div class="pt-text"></div></div><button class="pt-close" type="button" aria-label="Close notification">×</button></div>';
     el.querySelector(".pt-title").textContent="MESSAGE FROM "+from;
-    el.querySelector(".pt-text").textContent=String(text);
-    el.querySelector(".pt-sign").textContent="— "+from;
-    el.querySelector(".pt-engine").src="data:text/html;charset=utf-8,%3C!DOCTYPE%20html%3E%0A%3Chtml%20lang%3D%22en%22%3E%0A%3Chead%3E%0A%3Cmeta%20charset%3D%22utf-8%22%3E%0A%3Cmeta%20name%3D%22viewport%22%20content%3D%22width%3Ddevice-width%2Cinitial-scale%3D1%22%3E%0A%3Ctitle%3ERiftgate%20%E2%80%94%20Sling%20Ring%20Portal%3C%2Ftitle%3E%0A%3Cmeta%20name%3D%22claude%3Asearch%22%20content%3D%22An%20interactive%20Doctor%20Strange%20style%20sling-ring%20flame%20portal%20with%20an%20outer%20mandala%20ring%2C%20rotating%20runes%2C%20gravity%20sparks%2C%20mouse%20parallax%2C%20burst%20controls%2C%20and%20a%20Mirror%20Dimension%20split-screen%20toggle.%22%3E%0A%3Cstyle%3E%0A%3Aroot%7B%0A%20%20--bg%3A%23060201%3B%0A%20%20--gold%3A%23ffbe3b%3B%0A%20%20--amber%3A%23ff6a00%3B%0A%20%20--cream%3A%23fff4cc%3B%0A%20%20--panel%3Argba(20%2C8%2C3%2C.72)%3B%0A%7D%0A*%7Bbox-sizing%3Aborder-box%7D%0Ahtml%2Cbody%7Bmargin%3A0%3Bheight%3A100%25%3Bbackground%3Avar(--bg)%3Boverflow%3Ahidden%3Bfont-family%3Asystem-ui%2C-apple-system%2Csans-serif%3Bcolor%3Avar(--cream)%7D%0Acanvas%7Bdisplay%3Ablock%3Bwidth%3A100%25%3Bheight%3A100%25%3Btouch-action%3Anone%3Bcursor%3Acrosshair%7D%0A.hud%7B%0A%20%20position%3Afixed%3Bleft%3A50%25%3Bbottom%3A20px%3Btransform%3AtranslateX(-50%25)%3B%0A%20%20display%3Aflex%3Bgap%3A10px%3Balign-items%3Acenter%3Bflex-wrap%3Awrap%3Bjustify-content%3Acenter%3B%0A%20%20padding%3A8px%2012px%3Bborder-radius%3A12px%3Bbackground%3Avar(--panel)%3B%0A%20%20border%3A1px%20solid%20rgba(255%2C190%2C59%2C.35)%3Bbackdrop-filter%3Ablur(8px)%3B%0A%20%20box-shadow%3A0%2010px%2030px%20rgba(0%2C0%2C0%2C.65)%0A%7D%0Abutton%2Clabel%7B%0A%20%20font%3A600%2013px%2F1%20system-ui%2Csans-serif%3Bcolor%3Avar(--cream)%3B%0A%20%20background%3Argba(58%2C19%2C5%2C.85)%3Bborder%3A1px%20solid%20rgba(255%2C190%2C59%2C.55)%3B%0A%20%20border-radius%3A8px%3Bpadding%3A9px%2014px%3Bcursor%3Apointer%3Btransition%3Atransform%20.12s%20ease%2Cbackground%20.15s%20ease%0A%7D%0Abutton%3Ahover%7Bbackground%3Argba(92%2C30%2C7%2C.95)%3Btransform%3AtranslateY(-1px)%7D%0Abutton%3Aactive%7Btransform%3AtranslateY(0)%7D%0Abutton.active%7Bbackground%3Argba(255%2C174%2C43%2C.24)%3Bborder-color%3Avar(--gold)%3Bbox-shadow%3A0%200%2014px%20rgba(255%2C174%2C43%2C.35)%7D%0Alabel%7Bdisplay%3Aflex%3Balign-items%3Acenter%3Bgap%3A8px%3Bcursor%3Adefault%7D%0Ainput%5Btype%3Drange%5D%7Baccent-color%3Avar(--gold)%3Bwidth%3A88px%3Bcursor%3Apointer%7D%0A.badge%7B%0A%20%20position%3Afixed%3Btop%3A16px%3Bleft%3A18px%3Bfont-size%3A12px%3Bletter-spacing%3A.12em%3B%0A%20%20text-transform%3Auppercase%3Bcolor%3Argba(255%2C233%2C176%2C.72)%3Bpointer-events%3Anone%0A%7D%0A%3C%2Fstyle%3E%0A%3C%2Fhead%3E%0A%3Cbody%3E%0A%0A%3Ccanvas%20id%3D%22c%22%20aria-label%3D%22Interactive%20Doctor%20Strange%20style%20golden%20spark%20portal%22%3E%3C%2Fcanvas%3E%0A%3Cdiv%20class%3D%22hud%22%20style%3D%22display%3Anone%22%3E%0A%20%20%3Cbutton%20id%3D%22toggle%22%3EClose%20portal%3C%2Fbutton%3E%0A%20%20%3Cbutton%20id%3D%22burst%22%3ESpark%20burst%3C%2Fbutton%3E%0A%20%20%3Cbutton%20id%3D%22mode%22%3ERealm%3A%20Astral%3C%2Fbutton%3E%0A%20%20%3Cbutton%20id%3D%22mirror%22%3EMirror%20split%3A%20Off%3C%2Fbutton%3E%0A%20%20%3Clabel%3ESpin%20%3Cinput%20id%3D%22spinRate%22%20type%3D%22range%22%20min%3D%220.4%22%20max%3D%222.5%22%20step%3D%220.1%22%20value%3D%221.2%22%3E%3C%2Flabel%3E%0A%3C%2Fdiv%3E%0A%3Cscript%3E%0Aconst%20c%20%3D%20document.getElementById('c')%3B%0Aconst%20x%20%3D%20c.getContext('2d')%3B%0Aconst%20toggleBtn%20%3D%20document.getElementById('toggle')%3B%0Aconst%20burstBtn%20%3D%20document.getElementById('burst')%3B%0Aconst%20modeBtn%20%3D%20document.getElementById('mode')%3B%0Aconst%20mirrorBtn%20%3D%20document.getElementById('mirror')%3B%0Aconst%20spinSlider%20%3D%20document.getElementById('spinRate')%3B%0Aconst%20badge%20%3D%20document.getElementById('badge')%3B%0A%0Alet%20W%2C%20H%2C%20R%3B%0Alet%20open%20%3D%20true%3B%0Alet%20mirrorSplit%20%3D%20false%3B%0Alet%20mirrorMix%20%3D%200%3B%20%20%20%20%20%20%2F%2F%20animated%200..1%20split%20transition%0Alet%20splitPos%20%3D%200.5%3B%20%20%20%20%20%2F%2F%20normalized%20X%20split%20position%20(0.15..0.85)%0Alet%20draggingSplit%20%3D%20false%3B%0Alet%20openTime%20%3D%200%3B%0Alet%20spin%20%3D%200%3B%0Alet%20shake%20%3D%200%3B%0Alet%20last%20%3D%200%3B%0Alet%20realmIdx%20%3D%200%3B%0A%0Aconst%20realms%20%3D%20%5B%0A%20%20%7B%20name%3A%20'Astral'%2C%20%20core%3A%20'%233a1f0e'%2C%20mid%3A%20'%23180a04'%2C%20edge%3A%20'%23070302'%2C%20star%3A%20'255%2C220%2C140'%2C%20c1%3A%20'%23fff6cf'%2C%20c2%3A%20'%23ffae2b'%2C%20c3%3A%20'%23ff4800'%20%7D%2C%0A%20%20%7B%20name%3A%20'Mirror'%2C%20%20core%3A%20'%2324304a'%2C%20mid%3A%20'%230e1424'%2C%20edge%3A%20'%23050812'%2C%20star%3A%20'190%2C225%2C255'%2C%20c1%3A%20'%23eef6ff'%2C%20c2%3A%20'%2375b8ff'%2C%20c3%3A%20'%23ff8a2b'%20%7D%2C%0A%20%20%7B%20name%3A%20'Solar'%2C%20%20%20core%3A%20'%236e2309'%2C%20mid%3A%20'%232d0b03'%2C%20edge%3A%20'%230c0301'%2C%20star%3A%20'255%2C240%2C180'%2C%20c1%3A%20'%23ffffff'%2C%20c2%3A%20'%23ffd04d'%2C%20c3%3A%20'%23ff2a00'%20%7D%0A%5D%3B%0A%0A%2F%2F%20Outer%20mandala%20ring%20only%0Aconst%20mandalaRings%20%3D%20%5B%0A%20%20%7B%20scale%3A%201.00%2C%20delay%3A%200.00%2C%20speed%3A%201.00%2C%20sides%3A%2012%2C%20glyphs%3A%2048%2C%20width%3A%203.5%2C%20alpha%3A%200.92%20%7D%0A%5D%3B%0A%0Aconst%20pointer%20%3D%20%7B%20x%3A%200%2C%20y%3A%200%2C%20tx%3A%200%2C%20ty%3A%200%2C%20down%3A%20false%20%7D%3B%0A%0Afunction%20size()%20%7B%0A%20%20const%20d%20%3D%20Math.min(devicePixelRatio%20%7C%7C%201%2C%202)%3B%0A%20%20W%20%3D%20innerWidth%3B%20H%20%3D%20innerHeight%3B%0A%20%20c.width%20%3D%20W%20*%20d%3B%20c.height%20%3D%20H%20*%20d%3B%0A%20%20x.setTransform(d%2C%200%2C%200%2C%20d%2C%200%2C%200)%3B%0A%20%20R%20%3D%20Math.min(W%2C%20H)%20*%200.31%3B%0A%7D%0AaddEventListener('resize'%2C%20size)%3B%0Asize()%3B%0A%0Aconst%20stars%20%3D%20Array.from(%7B%20length%3A%20280%20%7D%2C%20()%20%3D%3E%20(%7B%0A%20%20a%3A%20Math.random()%20*%20Math.PI%20*%202%2C%0A%20%20r%3A%20Math.random()%2C%0A%20%20v%3A%200.03%20%2B%20Math.random()%20*%200.16%2C%0A%20%20z%3A%200.6%20%2B%20Math.random()%20*%201.8%2C%0A%20%20tw%3A%20Math.random()%20*%20Math.PI%20*%202%0A%7D))%3B%0A%0Aconst%20glyphs%20%3D%20'%E1%9A%9B%E1%9A%9C%E1%9A%A0%E1%9A%A2%E1%9A%A6%E1%9A%A8%E1%9A%B1%E1%9A%B2%E1%9A%B7%E1%9A%B9%E1%9A%BA%E1%9A%BE%E1%9B%81%E1%9B%83%E1%9B%87%E1%9B%88%E1%9B%89%E1%9B%8A%E1%9B%8F%E1%9B%92%E1%9B%96%E1%9B%97%E1%9B%9A%E1%9B%9C%E1%9B%9D%E1%9B%9E%E1%9B%9F%E2%97%88%E2%97%87%E2%9C%A6%E2%9C%A7%E2%AC%9F%E2%AC%A2'%3B%0Aconst%20ringGlyphSets%20%3D%20mandalaRings.map(cfg%20%3D%3E%0A%20%20Array.from(%7B%20length%3A%20cfg.glyphs%20%7D%2C%20(_%2C%20i)%20%3D%3E%20(%7B%0A%20%20%20%20a%3A%20(i%20%2F%20cfg.glyphs)%20*%20Math.PI%20*%202%2C%0A%20%20%20%20ch%3A%20glyphs%5B(i%20*%203%20%2B%20Math.floor(cfg.scale%20*%2019))%20%25%20glyphs.length%5D%2C%0A%20%20%20%20off%3A%20(Math.random()%20-%200.5)%20*%203%0A%20%20%7D))%0A)%3B%0A%0Alet%20sparks%20%3D%20%5B%5D%3B%0Alet%20embers%20%3D%20%5B%5D%3B%0Alet%20shockwaves%20%3D%20%5B%5D%3B%0A%0Afunction%20spawnSpark(px%2C%20py%2C%20ang%2C%20spd%2C%20life%20%3D%200.8%2C%20z%20%3D%201.6%2C%20grav%20%3D%20110%2C%20tint%20%3D%20'gold')%20%7B%0A%20%20sparks.push(%7B%0A%20%20%20%20x%3A%20px%2C%20y%3A%20py%2C%0A%20%20%20%20vx%3A%20Math.cos(ang)%20*%20spd%2C%0A%20%20%20%20vy%3A%20Math.sin(ang)%20*%20spd%2C%0A%20%20%20%20l%3A%20life%2C%20maxL%3A%20life%2C%20z%2C%20grav%2C%20tint%0A%20%20%7D)%3B%0A%7D%0A%0Afunction%20triggerBurst(power%20%3D%201)%20%7B%0A%20%20shake%20%3D%20Math.min(12%2C%20shake%20%2B%206%20*%20power)%3B%0A%20%20shockwaves.push(%7B%20r%3A%20R%20*%200.2%2C%20maxR%3A%20R%20*%20(1.85%20%2B%200.35%20*%20power)%2C%20l%3A%201%2C%20tint%3A%20'gold'%20%7D)%3B%0A%20%20if%20(mirrorMix%20%3E%200.3)%20%7B%0A%20%20%20%20shockwaves.push(%7B%20r%3A%20R%20*%200.15%2C%20maxR%3A%20R%20*%20(1.55%20%2B%200.25%20*%20power)%2C%20l%3A%200.85%2C%20tint%3A%20'mirror'%20%7D)%3B%0A%20%20%7D%0A%20%20const%20count%20%3D%20Math.floor(130%20*%20power)%3B%0A%20%20for%20(let%20i%20%3D%200%3B%20i%20%3C%20count%3B%20i%2B%2B)%20%7B%0A%20%20%20%20const%20ring%20%3D%20mandalaRings%5Bi%20%25%20mandalaRings.length%5D%3B%0A%20%20%20%20const%20a%20%3D%20Math.random()%20*%20Math.PI%20*%202%3B%0A%20%20%20%20const%20rad%20%3D%20R%20*%20ring.scale%20*%20(0.92%20%2B%20Math.random()%20*%200.14)%3B%0A%20%20%20%20const%20dir%20%3D%20ring.speed%20%3E%3D%200%20%3F%201%20%3A%20-1%3B%0A%20%20%20%20const%20tang%20%3D%20a%20%2B%20(Math.PI%20%2F%202)%20*%20dir%20%2B%20(Math.random()%20-%200.5)%20*%200.85%3B%0A%20%20%20%20const%20spd%20%3D%20(120%20%2B%20Math.random()%20*%20310)%20*%20power%3B%0A%20%20%20%20spawnSpark(%0A%20%20%20%20%20%20Math.cos(a)%20*%20rad%2C%20Math.sin(a)%20*%20rad%2C%0A%20%20%20%20%20%20tang%2C%20spd%2C%200.45%20%2B%20Math.random()%20*%200.8%2C%0A%20%20%20%20%20%201%20%2B%20Math.random()%20*%202.1%2C%20110%20%2B%20Math.random()%20*%2090%2C%0A%20%20%20%20%20%20mirrorMix%20%3E%200.5%20%26%26%20Math.random()%20%3C%200.45%20%3F%20'mirror'%20%3A%20'gold'%0A%20%20%20%20)%3B%0A%20%20%7D%0A%20%20%2F%2F%20Extra%20heavy%20spark%20shower%20specifically%20for%20the%20big%20outer%20ring%0A%20%20const%20outerRing%20%3D%20mandalaRings%5B0%5D%3B%0A%20%20const%20outerCount%20%3D%20Math.floor(110%20*%20power)%3B%0A%20%20for%20(let%20i%20%3D%200%3B%20i%20%3C%20outerCount%3B%20i%2B%2B)%20%7B%0A%20%20%20%20const%20a%20%3D%20Math.random()%20*%20Math.PI%20*%202%3B%0A%20%20%20%20const%20rad%20%3D%20R%20*%20outerRing.scale%20*%20(0.96%20%2B%20Math.random()%20*%200.1)%3B%0A%20%20%20%20const%20tang%20%3D%20a%20%2B%20Math.PI%20%2F%202%20%2B%20(Math.random()%20-%200.5)%20*%200.65%3B%0A%20%20%20%20const%20spd%20%3D%20(170%20%2B%20Math.random()%20*%20380)%20*%20power%3B%0A%20%20%20%20spawnSpark(%0A%20%20%20%20%20%20Math.cos(a)%20*%20rad%2C%20Math.sin(a)%20*%20rad%2C%0A%20%20%20%20%20%20tang%2C%20spd%2C%200.6%20%2B%20Math.random()%20*%201.0%2C%0A%20%20%20%20%20%201.2%20%2B%20Math.random()%20*%202.4%2C%20120%20%2B%20Math.random()%20*%20100%2C%0A%20%20%20%20%20%20mirrorMix%20%3E%200.5%20%26%26%20Math.random()%20%3C%200.4%20%3F%20'mirror'%20%3A%20'gold'%0A%20%20%20%20)%3B%0A%20%20%7D%0A%7D%0A%0Afunction%20drawPolygon(sides%2C%20radius%2C%20rot%20%3D%200)%20%7B%0A%20%20x.beginPath()%3B%0A%20%20for%20(let%20i%20%3D%200%3B%20i%20%3C%20sides%3B%20i%2B%2B)%20%7B%0A%20%20%20%20const%20a%20%3D%20rot%20%2B%20(i%20%2F%20sides)%20*%20Math.PI%20*%202%3B%0A%20%20%20%20const%20px%20%3D%20Math.cos(a)%20*%20radius%3B%0A%20%20%20%20const%20py%20%3D%20Math.sin(a)%20*%20radius%3B%0A%20%20%20%20i%20%3F%20x.lineTo(px%2C%20py)%20%3A%20x.moveTo(px%2C%20py)%3B%0A%20%20%7D%0A%20%20x.closePath()%3B%0A%7D%0A%0Afunction%20renderPortalScene(now%2C%20dt%2C%20rate%2C%20realm%2C%20opts%20%3D%20%7B%7D)%20%7B%0A%20%20const%20%7B%0A%20%20%20%20cx%20%3D%20W%20%2F%202%2C%0A%20%20%20%20cy%20%3D%20H%20%2F%202%2C%0A%20%20%20%20scale%20%3D%201%2C%0A%20%20%20%20spinDir%20%3D%201%2C%0A%20%20%20%20hueShift%20%3D%200%2C%0A%20%20%20%20isMirror%20%3D%20false%0A%20%20%7D%20%3D%20opts%3B%0A%0A%20%20const%20activeRealm%20%3D%20isMirror%0A%20%20%20%20%3F%20%7B%20core%3A%20'%231d2d44'%2C%20mid%3A%20'%230b1220'%2C%20edge%3A%20'%2304070e'%2C%20star%3A%20'170%2C220%2C255'%2C%20c1%3A%20'%23e6f6ff'%2C%20c2%3A%20'%2356b4ff'%2C%20c3%3A%20'%23ff9d3b'%20%7D%0A%20%20%20%20%3A%20realm%3B%0A%0A%20%20const%20shakeMag%20%3D%20shake%20*%20(isMirror%20%3F%200.65%20%3A%201)%3B%0A%20%20const%20sx%20%3D%20(Math.random()%20-%200.5)%20*%20shakeMag%3B%0A%20%20const%20sy%20%3D%20(Math.random()%20-%200.5)%20*%20shakeMag%3B%0A%0A%20%20x.globalCompositeOperation%20%3D%20'source-over'%3B%0A%20%20x.fillStyle%20%3D%20activeRealm.edge%3B%0A%20%20x.fillRect(0%2C%200%2C%20W%2C%20H)%3B%0A%0A%20%20x.save()%3B%0A%20%20x.translate(cx%20%2B%20pointer.x%20*%2018%20*%20spinDir%20%2B%20sx%2C%20cy%20%2B%20pointer.y%20*%2018%20*%20spinDir%20%2B%20sy)%3B%0A%20%20x.scale(scale%2C%20scale)%3B%0A%0A%20%20const%20baseInterior%20%3D%20open%20%3F%20Math.min(1%2C%20Math.max(0%2C%20(openTime%20-%200.25)%20%2F%200.9))%20%3A%20Math.max(0%2C%201%20-%20openTime%20*%202.2)%3B%0A%0A%20%20%2F%2F%20Ambient%20glow%0A%20%20if%20(baseInterior%20%3E%200.02)%20%7B%0A%20%20%20%20const%20glow%20%3D%20x.createRadialGradient(0%2C%200%2C%20R%20*%200.5%20*%20baseInterior%2C%200%2C%200%2C%20R%20*%201.65%20*%20baseInterior)%3B%0A%20%20%20%20glow.addColorStop(0%2C%20isMirror%20%3F%20'rgba(90%2C180%2C255%2C0.16)'%20%3A%20'rgba(255%2C150%2C30%2C0.14)')%3B%0A%20%20%20%20glow.addColorStop(0.6%2C%20isMirror%20%3F%20'rgba(50%2C110%2C220%2C0.06)'%20%3A%20'rgba(255%2C72%2C0%2C0.05)')%3B%0A%20%20%20%20glow.addColorStop(1%2C%20'rgba(0%2C0%2C0%2C0)')%3B%0A%20%20%20%20x.fillStyle%20%3D%20glow%3B%0A%20%20%20%20x.beginPath()%3B%20x.arc(0%2C%200%2C%20R%20*%201.7%20*%20baseInterior%2C%200%2C%20Math.PI%20*%202)%3B%20x.fill()%3B%0A%20%20%7D%0A%0A%20%20%2F%2F%20Interior%20depth%20realm%0A%20%20if%20(baseInterior%20%3E%200.01)%20%7B%0A%20%20%20%20const%20ir%20%3D%20R%20*%20baseInterior%3B%0A%20%20%20%20x.save()%3B%0A%20%20%20%20x.beginPath()%3B%20x.arc(0%2C%200%2C%20ir%2C%200%2C%20Math.PI%20*%202)%3B%20x.clip()%3B%0A%0A%20%20%20%20const%20g%20%3D%20x.createRadialGradient(pointer.x%20*%20-12%20*%20spinDir%2C%20pointer.y%20*%20-12%20*%20spinDir%2C%200%2C%200%2C%200%2C%20ir)%3B%0A%20%20%20%20g.addColorStop(0%2C%20activeRealm.core)%3B%0A%20%20%20%20g.addColorStop(0.58%2C%20activeRealm.mid)%3B%0A%20%20%20%20g.addColorStop(1%2C%20activeRealm.edge)%3B%0A%20%20%20%20x.fillStyle%20%3D%20g%3B%0A%20%20%20%20x.fillRect(-ir%2C%20-ir%2C%20ir%20*%202%2C%20ir%20*%202)%3B%0A%0A%20%20%20%20for%20(const%20p%20of%20stars)%20%7B%0A%20%20%20%20%20%20p.r%20%3D%20(p.r%20%2B%20p.v%20*%20dt%20*%20rate)%20%25%201%3B%0A%20%20%20%20%20%20const%20d%20%3D%20p.r%20*%20ir%3B%0A%20%20%20%20%20%20const%20a%20%3D%20(p.a%20%2B%20spin%20*%200.09%20*%20(0.4%20%2B%20p.r))%20*%20spinDir%3B%0A%20%20%20%20%20%20const%20tw%20%3D%200.55%20%2B%200.45%20*%20Math.sin(now%20*%200.004%20%2B%20p.tw)%3B%0A%20%20%20%20%20%20x.fillStyle%20%3D%20%60rgba(%24%7BactiveRealm.star%7D%2C%24%7Bp.r%20*%200.85%20*%20tw%7D)%60%3B%0A%20%20%20%20%20%20x.fillRect(Math.cos(a)%20*%20d%2C%20Math.sin(a)%20*%20d%2C%20p.z%20*%20p.r%20*%201.6%2C%20p.z%20*%20p.r%20*%201.6)%3B%0A%20%20%20%20%7D%0A%0A%20%20%20%20%2F%2F%20Folded%20mirror-grid%20lines%20inside%20mirror%20side%0A%20%20%20%20if%20(isMirror)%20%7B%0A%20%20%20%20%20%20x.save()%3B%0A%20%20%20%20%20%20x.rotate(hueShift)%3B%0A%20%20%20%20%20%20x.strokeStyle%20%3D%20'rgba(130%2C205%2C255%2C0.16)'%3B%0A%20%20%20%20%20%20x.lineWidth%20%3D%201%3B%0A%20%20%20%20%20%20for%20(let%20i%20%3D%20-4%3B%20i%20%3C%3D%204%3B%20i%2B%2B)%20%7B%0A%20%20%20%20%20%20%20%20const%20yOff%20%3D%20i%20*%20ir%20*%200.22%3B%0A%20%20%20%20%20%20%20%20x.beginPath()%3B%20x.moveTo(-ir%2C%20yOff)%3B%20x.lineTo(ir%2C%20yOff)%3B%20x.stroke()%3B%0A%20%20%20%20%20%20%7D%0A%20%20%20%20%20%20x.restore()%3B%0A%20%20%20%20%7D%0A%0A%20%20%20%20const%20rim%20%3D%20x.createRadialGradient(0%2C%200%2C%20ir%20*%200.72%2C%200%2C%200%2C%20ir)%3B%0A%20%20%20%20rim.addColorStop(0%2C%20'rgba(0%2C0%2C0%2C0)')%3B%0A%20%20%20%20rim.addColorStop(1%2C%20'rgba(0%2C0%2C0%2C0.78)')%3B%0A%20%20%20%20x.fillStyle%20%3D%20rim%3B%0A%20%20%20%20x.fillRect(-ir%2C%20-ir%2C%20ir%20*%202%2C%20ir%20*%202)%3B%0A%20%20%20%20x.restore()%3B%0A%20%20%7D%0A%0A%20%20x.globalCompositeOperation%20%3D%20'lighter'%3B%0A%0A%20%20%2F%2F%20Shockwaves%0A%20%20for%20(const%20w%20of%20shockwaves)%20%7B%0A%20%20%20%20const%20isBlue%20%3D%20w.tint%20%3D%3D%3D%20'mirror'%20%7C%7C%20isMirror%3B%0A%20%20%20%20x.strokeStyle%20%3D%20isBlue%20%3F%20%60rgba(140%2C215%2C255%2C%24%7Bw.l%20*%200.55%7D)%60%20%3A%20%60rgba(255%2C195%2C90%2C%24%7Bw.l%20*%200.55%7D)%60%3B%0A%20%20%20%20x.lineWidth%20%3D%202.5%20*%20w.l%3B%0A%20%20%20%20x.beginPath()%3B%20x.arc(0%2C%200%2C%20w.r%2C%200%2C%20Math.PI%20*%202)%3B%20x.stroke()%3B%0A%20%20%7D%0A%0A%20%20%2F%2F%20Mandala%20ring%0A%20%20mandalaRings.forEach((ring%2C%20idx)%20%3D%3E%20%7B%0A%20%20%20%20const%20localT%20%3D%20open%0A%20%20%20%20%20%20%3F%20Math.max(0%2C%20openTime%20-%20ring.delay)%0A%20%20%20%20%20%20%3A%20Math.max(0%2C%201%20-%20openTime%20*%202.2%20-%20ring.delay%20*%200.5)%3B%0A%0A%20%20%20%20const%20drawFrac%20%3D%20open%20%3F%20Math.min(1%2C%20localT%20*%201.15)%20%3A%20Math.max(0%2C%20Math.min(1%2C%20localT))%3B%0A%20%20%20%20if%20(drawFrac%20%3C%3D%200.01)%20return%3B%0A%0A%20%20%20%20const%20activeR%20%3D%20R%20*%20ring.scale%20*%20(0.22%20%2B%200.78%20*%20Math.min(1%2C%20drawFrac%20*%201.35))%3B%0A%20%20%20%20const%20rot%20%3D%20spin%20*%200.14%20*%20ring.speed%20*%20spinDir%3B%0A%20%20%20%20const%20arcLen%20%3D%20Math.PI%20*%202%20*%20drawFrac%3B%0A%20%20%20%20const%20colors%20%3D%20isMirror%20%3F%20%5B'%23e8f7ff'%2C%20'%235cb8ff'%2C%20'%23ff9b3d'%5D%20%3A%20%5BactiveRealm.c1%2C%20activeRealm.c2%2C%20activeRealm.c3%5D%3B%0A%0A%20%20%20%20%2F%2F%20Outer%20flickering%20arc%0A%20%20%20%20const%20wobble%20%3D%20Math.sin(now%20%2F%20150%20%2B%20idx%20*%201.9)%20*%202.5%3B%0A%20%20%20%20x.beginPath()%3B%0A%20%20%20%20x.arc(0%2C%200%2C%20activeR%20%2B%20wobble%2C%20-Math.PI%20%2F%202%20%2B%20rot%2C%20-Math.PI%20%2F%202%20%2B%20rot%20%2B%20arcLen)%3B%0A%20%20%20%20x.strokeStyle%20%3D%20colors%5Bidx%20%25%20colors.length%5D%3B%0A%20%20%20%20x.lineWidth%20%3D%20ring.width%3B%0A%20%20%20%20x.globalAlpha%20%3D%20ring.alpha%3B%0A%20%20%20%20x.shadowBlur%20%3D%2018%3B%0A%20%20%20%20x.shadowColor%20%3D%20colors%5B1%5D%3B%0A%20%20%20%20x.stroke()%3B%0A%20%20%20%20x.shadowBlur%20%3D%200%3B%0A%0A%20%20%20%20%2F%2F%20Sacred%20polygon%20geometry%0A%20%20%20%20x.save()%3B%0A%20%20%20%20x.rotate(rot%20*%200.75)%3B%0A%20%20%20%20x.strokeStyle%20%3D%20isMirror%20%3F%20'rgba(130%2C208%2C255%2C0.28)'%20%3A%20'rgba(255%2C190%2C59%2C0.26)'%3B%0A%20%20%20%20x.lineWidth%20%3D%201%3B%0A%20%20%20%20x.globalAlpha%20%3D%20drawFrac%20*%20ring.alpha%20*%200.75%3B%0A%20%20%20%20drawPolygon(ring.sides%2C%20activeR%20*%200.96%2C%200)%3B%20x.stroke()%3B%0A%20%20%20%20if%20(ring.sides%20%25%202%20%3D%3D%3D%200)%20%7B%0A%20%20%20%20%20%20drawPolygon(ring.sides%2C%20activeR%20*%200.96%2C%20Math.PI%20%2F%20ring.sides)%3B%20x.stroke()%3B%0A%20%20%20%20%7D%0A%20%20%20%20x.restore()%3B%0A%0A%20%20%20%20%2F%2F%20Rotating%20glyph%20ring%0A%20%20%20%20if%20(drawFrac%20%3E%200.35)%20%7B%0A%20%20%20%20%20%20const%20gList%20%3D%20ringGlyphSets%5Bidx%5D%3B%0A%20%20%20%20%20%20x.save()%3B%0A%20%20%20%20%20%20x.rotate(rot)%3B%0A%20%20%20%20%20%20x.globalAlpha%20%3D%20Math.min(1%2C%20(drawFrac%20-%200.35)%20*%201.6)%20*%20ring.alpha%20*%200.85%3B%0A%20%20%20%20%20%20x.fillStyle%20%3D%20colors%5B1%5D%3B%0A%20%20%20%20%20%20x.font%20%3D%20%60600%20%24%7BMath.max(9%2C%2012%20-%20idx)%7Dpx%20system-ui%2Csans-serif%60%3B%0A%20%20%20%20%20%20x.textAlign%20%3D%20'center'%3B%0A%20%20%20%20%20%20x.textBaseline%20%3D%20'middle'%3B%0A%20%20%20%20%20%20for%20(const%20gItem%20of%20gList)%20%7B%0A%20%20%20%20%20%20%20%20const%20rx%20%3D%20Math.cos(gItem.a)%20*%20(activeR%20*%200.92%20%2B%20gItem.off)%3B%0A%20%20%20%20%20%20%20%20const%20ry%20%3D%20Math.sin(gItem.a)%20*%20(activeR%20*%200.92%20%2B%20gItem.off)%3B%0A%20%20%20%20%20%20%20%20x.save()%3B%0A%20%20%20%20%20%20%20%20x.translate(rx%2C%20ry)%3B%0A%20%20%20%20%20%20%20%20x.rotate(gItem.a%20%2B%20Math.PI%20%2F%202)%3B%0A%20%20%20%20%20%20%20%20x.fillText(gItem.ch%2C%200%2C%200)%3B%0A%20%20%20%20%20%20%20%20x.restore()%3B%0A%20%20%20%20%20%20%7D%0A%20%20%20%20%20%20x.restore()%3B%0A%20%20%20%20%7D%0A%0A%20%20%20%20%2F%2F%20Tangential%20spark%20emission%20for%20the%20outer%20ring%0A%20%20%20%20if%20(open%20%26%26%20!isMirror)%20%7B%0A%20%20%20%20%20%20const%20isOuter%20%3D%20idx%20%3D%3D%3D%200%3B%0A%20%20%20%20%20%20const%20dir%20%3D%20ring.speed%20%3E%3D%200%20%3F%201%20%3A%20-1%3B%0A%20%20%20%20%20%20const%20baseEmit%20%3D%20isOuter%20%3F%20(drawFrac%20%3C%201%20%3F%2022%20%3A%2020)%20%3A%20(drawFrac%20%3C%201%20%3F%208%20%3A%207)%3B%0A%20%20%20%20%20%20const%20emitCount%20%3D%20baseEmit%20*%20(pointer.down%20%3F%201.6%20%3A%201)%20*%20(1%20-%20idx%20*%200.14)%3B%0A%20%20%20%20%20%20const%20n%20%3D%20Math.floor(emitCount%20*%20dt%20*%2060%20%2B%20Math.random())%3B%0A%20%20%20%20%20%20for%20(let%20i%20%3D%200%3B%20i%20%3C%20n%3B%20i%2B%2B)%20%7B%0A%20%20%20%20%20%20%20%20const%20a%20%3D%20Math.random()%20*%20arcLen%20-%20Math.PI%20%2F%202%20%2B%20rot%3B%0A%20%20%20%20%20%20%20%20const%20radOff%20%3D%20isOuter%20%3F%20(Math.random()%20-%200.5)%20*%208%20%3A%200%3B%0A%20%20%20%20%20%20%20%20const%20px%20%3D%20Math.cos(a)%20*%20(activeR%20%2B%20radOff)%3B%0A%20%20%20%20%20%20%20%20const%20py%20%3D%20Math.sin(a)%20*%20(activeR%20%2B%20radOff)%3B%0A%20%20%20%20%20%20%20%20const%20spread%20%3D%20isOuter%20%3F%200.65%20%3A%200.5%3B%0A%20%20%20%20%20%20%20%20const%20tang%20%3D%20a%20%2B%20(Math.PI%20%2F%202)%20*%20dir%20%2B%20(Math.random()%20-%200.35)%20*%20spread%3B%0A%20%20%20%20%20%20%20%20const%20spd%20%3D%20(isOuter%20%3F%20(135%20%2B%20Math.random()%20*%20290)%20%3A%20(95%20%2B%20Math.random()%20*%20220))%20*%20(0.7%20%2B%20rate%20*%200.32)%20*%20(0.7%20%2B%20ring.scale%20*%200.4)%3B%0A%20%20%20%20%20%20%20%20const%20life%20%3D%20isOuter%20%3F%20(0.55%20%2B%20Math.random()%20*%200.85)%20%3A%20(0.4%20%2B%20Math.random()%20*%200.6)%3B%0A%20%20%20%20%20%20%20%20const%20sizeZ%20%3D%20isOuter%20%3F%20(1.1%20%2B%20Math.random()%20*%202.1)%20%3A%20(0.9%20%2B%20Math.random()%20*%201.6)%3B%0A%20%20%20%20%20%20%20%20spawnSpark(px%2C%20py%2C%20tang%2C%20spd%2C%20life%2C%20sizeZ%2C%20isOuter%20%3F%20125%20%3A%20105%2C%20'gold')%3B%0A%20%20%20%20%20%20%7D%0A%0A%20%20%20%20%20%20if%20(drawFrac%20%3C%201)%20%7B%0A%20%20%20%20%20%20%20%20const%20ha%20%3D%20-Math.PI%20%2F%202%20%2B%20rot%20%2B%20arcLen%3B%0A%20%20%20%20%20%20%20%20x.fillStyle%20%3D%20'%23ffffff'%3B%0A%20%20%20%20%20%20%20%20x.shadowBlur%20%3D%2018%3B%20x.shadowColor%20%3D%20activeRealm.c2%3B%0A%20%20%20%20%20%20%20%20x.beginPath()%3B%20x.arc(Math.cos(ha)%20*%20activeR%2C%20Math.sin(ha)%20*%20activeR%2C%204%2C%200%2C%20Math.PI%20*%202)%3B%20x.fill()%3B%0A%20%20%20%20%20%20%20%20x.shadowBlur%20%3D%200%3B%0A%20%20%20%20%20%20%7D%0A%20%20%20%20%7D%0A%0A%20%20%20%20x.globalAlpha%20%3D%201%3B%0A%20%20%7D)%3B%0A%0A%20%20%2F%2F%20Sparks%0A%20%20x.lineCap%20%3D%20'round'%3B%0A%20%20for%20(const%20p%20of%20sparks)%20%7B%0A%20%20%20%20const%20t%20%3D%20p.l%20%2F%20p.maxL%3B%0A%20%20%20%20const%20isBlue%20%3D%20isMirror%20%7C%7C%20p.tint%20%3D%3D%3D%20'mirror'%3B%0A%20%20%20%20x.strokeStyle%20%3D%20isBlue%0A%20%20%20%20%20%20%3F%20%60rgba(%24%7BMath.floor(120%20%2B%20135%20*%20t)%7D%2C%24%7BMath.floor(195%20%2B%2060%20*%20t)%7D%2C255%2C%24%7Bt%7D)%60%0A%20%20%20%20%20%20%3A%20%60rgba(255%2C%24%7BMath.floor(115%20%2B%20140%20*%20t)%7D%2C%24%7BMath.floor(20%20%2B%20140%20*%20t)%7D%2C%24%7Bt%7D)%60%3B%0A%20%20%20%20x.lineWidth%20%3D%20p.z%20*%20Math.max(0.35%2C%20t)%3B%0A%20%20%20%20x.beginPath()%3B%0A%20%20%20%20x.moveTo(p.x%2C%20p.y)%3B%0A%20%20%20%20x.lineTo(p.x%20-%20p.vx%20*%200.045%2C%20p.y%20-%20p.vy%20*%200.045)%3B%0A%20%20%20%20x.stroke()%3B%0A%20%20%7D%0A%0A%20%20%2F%2F%20Embers%0A%20%20for%20(const%20e%20of%20embers)%20%7B%0A%20%20%20%20x.fillStyle%20%3D%20isMirror%0A%20%20%20%20%20%20%3F%20%60hsla(%24%7B200%20%2B%20e.l%20*%2025%7D%2C100%25%2C68%25%2C%24%7Be.l%20*%200.65%7D)%60%0A%20%20%20%20%20%20%3A%20%60hsla(%24%7B32%20%2B%20e.l%20*%2022%7D%2C100%25%2C60%25%2C%24%7Be.l%20*%200.65%7D)%60%3B%0A%20%20%20%20x.beginPath()%3B%20x.arc(e.x%2C%20e.y%2C%20e.r%20*%20e.l%2C%200%2C%20Math.PI%20*%202)%3B%20x.fill()%3B%0A%20%20%7D%0A%0A%20%20x.restore()%3B%0A%7D%0A%0Afunction%20frame(now)%20%7B%0A%20%20const%20dt%20%3D%20Math.min((now%20-%20last)%20%2F%201000%20%7C%7C%200%2C%200.05)%3B%0A%20%20last%20%3D%20now%3B%0A%0A%20%20const%20rate%20%3D%20parseFloat(spinSlider.value)%3B%0A%20%20const%20realm%20%3D%20realms%5BrealmIdx%5D%3B%0A%0A%20%20pointer.x%20%2B%3D%20(pointer.tx%20-%20pointer.x)%20*%20Math.min(1%2C%20dt%20*%205)%3B%0A%20%20pointer.y%20%2B%3D%20(pointer.ty%20-%20pointer.y)%20*%20Math.min(1%2C%20dt%20*%205)%3B%0A%0A%20%20mirrorMix%20%2B%3D%20((mirrorSplit%20%3F%201%20%3A%200)%20-%20mirrorMix)%20*%20Math.min(1%2C%20dt%20*%206)%3B%0A%0A%20%20if%20(open)%20%7B%0A%20%20%20%20openTime%20%2B%3D%20dt%20*%20(0.75%20%2B%20rate%20*%200.25)%3B%0A%20%20%20%20spin%20%2B%3D%20dt%20*%20(2.6%20%2B%20Math.min(1%2C%20openTime)%20*%203.1)%20*%20rate%3B%0A%20%20%7D%20else%20%7B%0A%20%20%20%20openTime%20%2B%3D%20dt%3B%0A%20%20%20%20spin%20%2B%3D%20dt%20*%202.1%20*%20rate%3B%0A%20%20%7D%0A%0A%20%20%2F%2F%20Update%20shared%20particle%20physics%20once%20per%20frame%0A%20%20shake%20*%3D%20Math.pow(0.04%2C%20dt)%3B%0A%20%20shockwaves%20%3D%20shockwaves.filter(w%20%3D%3E%20(w.l%20-%3D%20dt%20*%201.6)%20%3E%200)%3B%0A%20%20for%20(const%20w%20of%20shockwaves)%20w.r%20%2B%3D%20(w.maxR%20-%20w.r)%20*%20Math.min(1%2C%20dt%20*%206)%3B%0A%0A%20%20sparks%20%3D%20sparks.filter(p%20%3D%3E%20(p.l%20-%3D%20dt)%20%3E%200).slice(-4000)%3B%0A%20%20for%20(const%20p%20of%20sparks)%20%7B%0A%20%20%20%20p.vy%20%2B%3D%20p.grav%20*%20dt%3B%0A%20%20%20%20p.x%20%2B%3D%20p.vx%20*%20dt%3B%0A%20%20%20%20p.y%20%2B%3D%20p.vy%20*%20dt%3B%0A%20%20%20%20const%20drag%20%3D%20Math.pow(0.968%2C%20dt%20*%2060)%3B%0A%20%20%20%20p.vx%20*%3D%20drag%3B%0A%20%20%20%20p.vy%20*%3D%20drag%3B%0A%20%20%7D%0A%0A%20%20for%20(let%20n%20%3D%20Math.floor(0.75%20*%20dt%20*%2060%20%2B%20Math.random())%3B%20open%20%26%26%20n%20%3E%200%3B%20n--)%20%7B%0A%20%20%20%20const%20a%20%3D%20Math.random()%20*%20Math.PI%20*%202%3B%0A%20%20%20%20embers.push(%7B%0A%20%20%20%20%20%20x%3A%20Math.cos(a)%20*%20R%20*%20(0.65%20%2B%20Math.random()%20*%200.45)%2C%0A%20%20%20%20%20%20y%3A%20Math.sin(a)%20*%20R%20*%20(0.65%20%2B%20Math.random()%20*%200.45)%2C%0A%20%20%20%20%20%20vx%3A%20(Math.random()%20-%200.5)%20*%2028%2C%0A%20%20%20%20%20%20vy%3A%20-35%20-%20Math.random()%20*%2065%2C%0A%20%20%20%20%20%20r%3A%201.5%20%2B%20Math.random()%20*%203%2C%0A%20%20%20%20%20%20l%3A%201%0A%20%20%20%20%7D)%3B%0A%20%20%7D%0A%20%20embers%20%3D%20embers.filter(e%20%3D%3E%20(e.l%20-%3D%20dt%20*%200.7)%20%3E%200)%3B%0A%20%20for%20(const%20e%20of%20embers)%20%7B%0A%20%20%20%20e.x%20%2B%3D%20(e.vx%20%2B%20Math.sin(now%20*%200.004%20%2B%20e.y%20*%200.03)%20*%2020)%20*%20dt%3B%0A%20%20%20%20e.y%20%2B%3D%20e.vy%20*%20dt%3B%0A%20%20%7D%0A%0A%20%20%2F%2F%20Base%20portal%0A%20%20renderPortalScene(now%2C%20dt%2C%20rate%2C%20realm%2C%20%7B%20cx%3A%20W%20%2F%202%2C%20cy%3A%20H%20%2F%202%2C%20scale%3A%201%2C%20spinDir%3A%201%20%7D)%3B%0A%0A%20%20%2F%2F%20Toggleable%20Mirror%20Dimension%20split-screen%20fold%0A%20%20if%20(mirrorMix%20%3E%200.01)%20%7B%0A%20%20%20%20const%20splitX%20%3D%20W%20*%20splitPos%3B%0A%20%20%20%20const%20width%20%3D%20W%20*%20(1%20-%20splitPos)%20*%20mirrorMix%3B%0A%20%20%20%20const%20leftEdge%20%3D%20W%20-%20width%3B%0A%0A%20%20%20%20x.save()%3B%0A%20%20%20%20x.beginPath()%3B%0A%20%20%20%20x.rect(leftEdge%2C%200%2C%20width%2C%20H)%3B%0A%20%20%20%20x.clip()%3B%0A%0A%20%20%20%20renderPortalScene(now%2C%20dt%2C%20rate%2C%20realm%2C%20%7B%0A%20%20%20%20%20%20cx%3A%20W%20*%200.5%20%2B%20(splitX%20-%20W%20*%200.5)%20*%200.45%2C%0A%20%20%20%20%20%20cy%3A%20H%20*%200.5%2C%0A%20%20%20%20%20%20scale%3A%200.92%2C%0A%20%20%20%20%20%20spinDir%3A%20-1%2C%0A%20%20%20%20%20%20hueShift%3A%200.4%2C%0A%20%20%20%20%20%20isMirror%3A%20true%0A%20%20%20%20%7D)%3B%0A%20%20%20%20x.restore()%3B%0A%0A%20%20%20%20%2F%2F%20Glowing%20fold%20seam%20%26%20handle%0A%20%20%20%20x.save()%3B%0A%20%20%20%20x.globalCompositeOperation%20%3D%20'lighter'%3B%0A%20%20%20%20const%20seamGrad%20%3D%20x.createLinearGradient(leftEdge%20-%2018%2C%200%2C%20leftEdge%20%2B%2018%2C%200)%3B%0A%20%20%20%20seamGrad.addColorStop(0%2C%20'rgba(255%2C174%2C43%2C0)')%3B%0A%20%20%20%20seamGrad.addColorStop(0.5%2C%20%60rgba(160%2C225%2C255%2C%24%7B0.85%20*%20mirrorMix%7D)%60)%3B%0A%20%20%20%20seamGrad.addColorStop(1%2C%20'rgba(255%2C174%2C43%2C0)')%3B%0A%20%20%20%20x.fillStyle%20%3D%20seamGrad%3B%0A%20%20%20%20x.fillRect(leftEdge%20-%2018%2C%200%2C%2036%2C%20H)%3B%0A%0A%20%20%20%20x.strokeStyle%20%3D%20%60rgba(235%2C248%2C255%2C%24%7B0.9%20*%20mirrorMix%7D)%60%3B%0A%20%20%20%20x.lineWidth%20%3D%202%3B%0A%20%20%20%20x.beginPath()%3B%20x.moveTo(leftEdge%2C%200)%3B%20x.lineTo(leftEdge%2C%20H)%3B%20x.stroke()%3B%0A%20%20%20%20x.restore()%3B%0A%20%20%7D%0A%0A%20%20requestAnimationFrame(frame)%3B%0A%7D%0A%0Afunction%20setPointer(e)%20%7B%0A%20%20const%20rect%20%3D%20c.getBoundingClientRect()%3B%0A%20%20const%20nx%20%3D%20(e.clientX%20-%20rect.left)%20%2F%20rect.width%3B%0A%20%20const%20ny%20%3D%20(e.clientY%20-%20rect.top)%20%2F%20rect.height%3B%0A%20%20pointer.tx%20%3D%20(nx%20-%200.5)%20*%202%3B%0A%20%20pointer.ty%20%3D%20(ny%20-%200.5)%20*%202%3B%0A%20%20if%20(draggingSplit%20%26%26%20mirrorSplit)%20%7B%0A%20%20%20%20splitPos%20%3D%20Math.max(0.18%2C%20Math.min(0.82%2C%20nx))%3B%0A%20%20%7D%0A%7D%0A%0Ac.addEventListener('pointermove'%2C%20setPointer)%3B%0Ac.addEventListener('pointerdown'%2C%20e%20%3D%3E%20%7B%0A%20%20pointer.down%20%3D%20true%3B%0A%20%20setPointer(e)%3B%0A%20%20const%20rect%20%3D%20c.getBoundingClientRect()%3B%0A%20%20const%20nx%20%3D%20(e.clientX%20-%20rect.left)%20%2F%20rect.width%3B%0A%20%20if%20(mirrorSplit%20%26%26%20Math.abs(nx%20-%20splitPos)%20%3C%200.03)%20%7B%0A%20%20%20%20draggingSplit%20%3D%20true%3B%0A%20%20%20%20return%3B%0A%20%20%7D%0A%20%20if%20(open)%20triggerBurst(0.85)%3B%0A%7D)%3B%0AaddEventListener('pointerup'%2C%20()%20%3D%3E%20%7B%0A%20%20pointer.down%20%3D%20false%3B%0A%20%20draggingSplit%20%3D%20false%3B%0A%7D)%3B%0A%0AtoggleBtn.onclick%20%3D%20()%20%3D%3E%20%7B%0A%20%20open%20%3D%20!open%3B%0A%20%20toggleBtn.textContent%20%3D%20open%20%3F%20'Close%20portal'%20%3A%20'Open%20portal'%3B%0A%20%20%2F%2F%20closing%20part-way%20through%20opening%20starts%20from%20the%20current%20size%0A%20%20openTime%20%3D%20open%20%3F%200%20%3A%20Math.max(0%2C%201%20-%20(openTime%20-%200.25)%20%2F%200.9)%20%2F%202.2%3B%0A%20%20if%20(open)%20triggerBurst(0.6)%3B%0A%7D%3B%0AburstBtn.onclick%20%3D%20()%20%3D%3E%20%7B%20if%20(open)%20triggerBurst(1.35)%3B%20%7D%3B%0AmodeBtn.onclick%20%3D%20()%20%3D%3E%20%7B%0A%20%20realmIdx%20%3D%20(realmIdx%20%2B%201)%20%25%20realms.length%3B%0A%20%20modeBtn.textContent%20%3D%20%60Realm%3A%20%24%7Brealms%5BrealmIdx%5D.name%7D%60%3B%0A%20%20triggerBurst(0.5)%3B%0A%7D%3B%0AmirrorBtn.onclick%20%3D%20()%20%3D%3E%20%7B%0A%20%20mirrorSplit%20%3D%20!mirrorSplit%3B%0A%20%20mirrorBtn.textContent%20%3D%20%60Mirror%20split%3A%20%24%7BmirrorSplit%20%3F%20'On'%20%3A%20'Off'%7D%60%3B%0A%20%20mirrorBtn.classList.toggle('active'%2C%20mirrorSplit)%3B%0A%20%20badge.textContent%20%3D%20mirrorSplit%0A%20%20%20%20%3F%20'Mirror%20Dimension%20%2F%2F%20Drag%20the%20seam%20to%20fold%20%E2%80%A2%20Click%20to%20pulse'%0A%20%20%20%20%3A%20'Kamar-Taj%20Rift%20%2F%2F%20Drag%20to%20aim%20%E2%80%A2%20Click%20to%20pulse'%3B%0A%20%20triggerBurst(0.75)%3B%0A%7D%3B%0A%0ArequestAnimationFrame(frame)%3B%0A%3C%2Fscript%3E%0A%3C%2Fbody%3E%0A%3C%2Fhtml%3E";
+    el.querySelector(".pt-text").textContent="“"+text+"”\n- "+from;
     document.body.appendChild(el);
-    let timer,closed=false;
-    const close=()=>{if(closed)return;closed=true;clearTimeout(timer);el.classList.add("out");setTimeout(()=>el.remove(),400);if(current?.element===el)current=null;};
-    el.querySelector(".pt-close").onclick=close;
-    el.addEventListener("click",e=>{if(e.target===el)close();});
-    if(duration>0)timer=setTimeout(close,duration);
+
+    const cv=el.querySelector("canvas"),c=cv.getContext("2d"),W=el.offsetWidth+60,H=el.offsetHeight+60,d=window.devicePixelRatio||1;
+    cv.width=W*d;cv.height=H*d;c.scale(d,d);
+    const pill=(u,inset)=>{
+      const r=H/2-inset,s=W-2*inset-2*r,L=2*s+2*Math.PI*r;let p=(((u%1)+1)%1)*L;
+      const x0=inset+r,x1=x0+s,cy=H/2;
+      if(p<s)return[x0+p,cy-r,0,-1];p-=s;
+      if(p<Math.PI*r){const a=p/r-Math.PI/2;return[x1+Math.cos(a)*r,cy+Math.sin(a)*r,Math.cos(a),Math.sin(a)];}
+      p-=Math.PI*r;if(p<s)return[x1-p,cy+r,0,1];
+      const a=(p-s)/r+Math.PI/2;return[x0+Math.cos(a)*r,cy+Math.sin(a)*r,Math.cos(a),Math.sin(a)];
+    };
+    const runes="ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ";
+    const sparks=[];let frame=0,closed=false;
+    const draw=t=>{
+      if(closed)return;c.clearRect(0,0,W,H);c.globalCompositeOperation="lighter";
+      for(let k=0;k<7;k++){c.beginPath();for(let i=0;i<=160;i++){const u=i/160,[x,y,nx,ny]=pill(u,40+k*2),j=Math.sin(u*75+t/130+k*2)*3+Math.random()*3;c[i?"lineTo":"moveTo"](x+nx*j,y+ny*j);}c.strokeStyle=k<2?"#ffd36acc":"#ff6a0066";c.lineWidth=k<2?2.5:1.5;c.shadowColor="#ff7a00";c.shadowBlur=14;c.stroke();}
+      c.font="14px serif";c.textAlign="center";c.textBaseline="middle";c.fillStyle="#ffc04d";
+      for(let i=0;i<64;i++){const[x,y,nx,ny]=pill(i/64+t/24000,24);c.save();c.translate(x,y);c.rotate(Math.atan2(ny,nx)+Math.PI/2);c.fillText(runes[i%runes.length],0,0);c.restore();}
+      for(let i=0;i<9;i++){const[x,y,nx,ny]=pill(t/1400+(i%3)/3+Math.random()*.03,38),v=1+Math.random()*3;sparks.push({x,y,vx:nx*v*.6-ny*v,vy:ny*v*.6+nx*v,life:1});}
+      c.shadowBlur=0;
+      for(let i=sparks.length-1;i>=0;i--){const s=sparks[i];s.x+=s.vx;s.y+=s.vy;s.vy+=.06;s.life-=.035;if(s.life<=0){sparks.splice(i,1);continue;}c.strokeStyle="hsla("+(20+s.life*30)+",100%,"+(50+s.life*30)+"%,"+s.life+")";c.lineWidth=1.6;c.beginPath();c.moveTo(s.x,s.y);c.lineTo(s.x-s.vx*3,s.y-s.vy*3);c.stroke();}
+      frame=requestAnimationFrame(draw);
+    };
+    frame=requestAnimationFrame(draw);
+    let timer;const close=()=>{if(closed)return;closed=true;clearTimeout(timer);el.classList.add("out");setTimeout(()=>{cancelAnimationFrame(frame);el.remove();},400);if(current?.element===el)current=null;};
+    el.querySelector(".pt-close").onclick=close;if(duration>0)timer=setTimeout(close,duration);
     current={close,element:el};return current;
   };
-})();
 
   // Telegram queue polling - SAVYA only, on every supported work page.
-
   const endpoint="https://starkqr-oq7x.onrender.com/api/messages/savya";
   const cursorKey="stark_savya_message_cursor";
   let cursor=Number(sessionStorage.getItem(cursorKey)||0),stopped=false,busy=false;
