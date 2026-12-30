@@ -1835,25 +1835,73 @@ updateNavigation();
   window.showPortalMessage=({from="STARK",text="",duration=8000}={})=>{
     current?.close();
     const el=document.createElement("div");
-    el.id="stark-riftgate-notification";
-    el.setAttribute("role","status");el.setAttribute("aria-live","polite");
-    el.style.cssText="position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:rgba(0,0,0,.76);overflow:hidden;isolation:isolate;";
-    const portal=document.createElement("iframe");
-    portal.src="/riftgate-portal.html";portal.title="Riftgate Sling Ring Portal";portal.setAttribute("aria-hidden","true");
-    portal.style.cssText="position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;z-index:0;";
-    const panel=document.createElement("div");
-    panel.style.cssText="position:relative;z-index:2;width:min(560px,calc(100vw - 36px));max-height:70vh;overflow:auto;padding:clamp(20px,4vw,38px);text-align:center;color:#fff4cc;background:linear-gradient(145deg,rgba(24,9,3,.92),rgba(5,3,10,.88));border:1px solid rgba(255,190,59,.72);border-radius:18px;box-shadow:0 0 28px rgba(255,132,20,.5),inset 0 0 28px rgba(255,150,30,.12);backdrop-filter:blur(9px);font-family:system-ui,-apple-system,sans-serif;";
-    const heading=document.createElement("div");heading.textContent="MESSAGE FROM "+String(from).toUpperCase();
-    heading.style.cssText="font-size:clamp(18px,3vw,26px);font-weight:900;letter-spacing:.12em;color:#ffd27b;text-shadow:0 0 14px rgba(255,151,35,.9);";
-    const divider=document.createElement("div");divider.style.cssText="height:1px;margin:16px auto;background:linear-gradient(90deg,transparent,#ffbe3b,transparent);";
-    const body=document.createElement("div");body.textContent=String(text);
-    body.style.cssText="font-size:clamp(16px,2.2vw,22px);line-height:1.5;font-weight:650;white-space:pre-wrap;overflow-wrap:anywhere;color:#fff7df;";
-    const closeButton=document.createElement("button");closeButton.type="button";closeButton.textContent="×";closeButton.setAttribute("aria-label","Close notification");
-    closeButton.style.cssText="position:absolute;top:10px;right:12px;z-index:4;width:38px;height:38px;border:1px solid rgba(255,190,59,.65);border-radius:50%;background:rgba(30,10,3,.88);color:#fff0c4;font-size:27px;line-height:1;cursor:pointer;";
-    panel.append(heading,divider,body);el.append(portal,panel,closeButton);document.body.appendChild(el);
-    let closed=false,timer;
-    const close=()=>{if(closed)return;closed=true;clearTimeout(timer);el.style.transition="opacity .35s ease";el.style.opacity="0";setTimeout(()=>el.remove(),380);if(current?.element===el)current=null;};
-    closeButton.addEventListener("click",close);if(duration>0)timer=setTimeout(close,duration);
+    el.className="pt-overlay";
+    el.setAttribute("role","status");
+    el.setAttribute("aria-live","polite");
+    el.innerHTML='<div class="pt-portal"><canvas aria-hidden="true"></canvas><div class="pt-core"><div class="pt-title"></div><div class="pt-divider"></div><div class="pt-text"></div><div class="pt-sign"></div></div><button class="pt-close" type="button" aria-label="Close notification">×</button></div>';
+    el.querySelector(".pt-title").textContent="MESSAGE FROM "+from;
+    el.querySelector(".pt-text").textContent=String(text);
+    el.querySelector(".pt-sign").textContent="— "+from;
+    document.body.appendChild(el);
+
+    const cv=el.querySelector("canvas"),ctx=cv.getContext("2d");
+    const size=Math.min(560,Math.max(300,el.querySelector(".pt-portal").clientWidth));
+    const d=Math.min(window.devicePixelRatio||1,2);
+    cv.width=size*d;cv.height=size*d;ctx.scale(d,d);
+    const cx=size/2,cy=size/2,R=size*.405;
+    const runes="ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ◈◇✦✧⬟⬢";
+    const sparks=[];
+    let frame=0,closed=false,last=0,angle=0;
+    const draw=now=>{
+      if(closed)return;
+      const dt=Math.min((now-last)/1000||0,.04);last=now;angle+=dt*.42;
+      ctx.clearRect(0,0,size,size);
+      ctx.save();ctx.translate(cx,cy);ctx.globalCompositeOperation="lighter";
+      const glow=ctx.createRadialGradient(0,0,R*.55,0,0,R*1.2);
+      glow.addColorStop(0,"rgba(255,100,0,.02)");glow.addColorStop(.72,"rgba(255,112,0,.09)");glow.addColorStop(1,"rgba(255,112,0,0)");
+      ctx.fillStyle=glow;ctx.beginPath();ctx.arc(0,0,R*1.2,0,Math.PI*2);ctx.fill();
+      for(let ring=0;ring<4;ring++){
+        const rr=R*(.78+ring*.075),rot=angle*(ring%2?-.72:1)+ring*.31;
+        ctx.beginPath();ctx.arc(0,0,rr,rot,rot+Math.PI*2);
+        ctx.strokeStyle=ring<2?"rgba(255,211,116,.9)":"rgba(255,105,20,.58)";
+        ctx.lineWidth=ring===0?3:1.4;ctx.shadowColor="#ff7a00";ctx.shadowBlur=ring===0?19:10;ctx.stroke();
+      }
+      ctx.shadowBlur=0;
+      for(let poly=0;poly<2;poly++){
+        const sides=poly?12:8,rr=R*(poly?.91:.83),rot=angle*(poly?-.55:.8);
+        ctx.beginPath();
+        for(let i=0;i<sides;i++){const a=rot+i*Math.PI*2/sides,px=Math.cos(a)*rr,py=Math.sin(a)*rr;i?ctx.lineTo(px,py):ctx.moveTo(px,py);}
+        ctx.closePath();ctx.strokeStyle="rgba(255,190,83,.48)";ctx.lineWidth=1.2;ctx.stroke();
+      }
+      ctx.font="600 13px serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle="#ffd27b";
+      for(let i=0;i<64;i++){
+        const a=i*Math.PI*2/64-angle*(i%2?1:-1),rr=R*(.91+.018*Math.sin(now*.002+i));
+        ctx.save();ctx.translate(Math.cos(a)*rr,Math.sin(a)*rr);ctx.rotate(a+Math.PI/2);ctx.fillText(runes[i%runes.length],0,0);ctx.restore();
+      }
+      for(let i=0;i<5;i++){
+        const a=Math.random()*Math.PI*2,rr=R*(.84+Math.random()*.16),px=Math.cos(a)*rr,py=Math.sin(a)*rr,speed=1.2+Math.random()*2.8;
+        sparks.push({x:px,y:py,vx:Math.cos(a+Math.PI/2)*speed,vy:Math.sin(a+Math.PI/2)*speed,life:1});
+      }
+      for(let i=sparks.length-1;i>=0;i--){
+        const p=sparks[i];p.x+=p.vx;p.y+=p.vy;p.life-=.025;
+        if(p.life<=0){sparks.splice(i,1);continue;}
+        ctx.strokeStyle="rgba(255,"+Math.floor(125+110*p.life)+","+Math.floor(35+120*p.life)+","+p.life+")";
+        ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-p.vx*3,p.y-p.vy*3);ctx.stroke();
+      }
+      ctx.restore();
+      frame=requestAnimationFrame(draw);
+    };
+    frame=requestAnimationFrame(draw);
+
+    let timer;
+    const close=()=>{
+      if(closed)return;closed=true;clearTimeout(timer);el.classList.add("out");
+      setTimeout(()=>{cancelAnimationFrame(frame);el.remove();},400);
+      if(current?.element===el)current=null;
+    };
+    el.querySelector(".pt-close").onclick=close;
+    el.addEventListener("click",e=>{if(e.target===el)close();});
+    if(duration>0)timer=setTimeout(close,duration);
     current={close,element:el};return current;
   };
 
