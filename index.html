@@ -1693,7 +1693,7 @@ function startJarvisDashboardMonitor(operator) {
   window.__starkSavyaTelegramPoller = true;
 
   let toastTimer = null;
-  window.showPortalMessage = ({from="STARK", text="", duration=12000}={}) => {
+  window.showSavyaMessage = ({from="STARK", text="", duration=12000}={}) => {
     let toast = document.getElementById("starkSavyaTelegramToast");
     if (!toast) {
       toast = document.createElement("div");
@@ -1723,7 +1723,7 @@ function startJarvisDashboardMonitor(operator) {
       const response=await fetch(endpoint+"?operator=SAVYA&since="+encodeURIComponent(cursor),{method:"GET",cache:"no-store",credentials:"omit"});
       if(!response.ok)return;
       const data=await response.json();if(!data.success||!Array.isArray(data.messages))return;
-      for(const item of data.messages){const id=Number(item.id);if(id<=cursor)continue;cursor=id;window.showPortalMessage({from:"STARK",text:String(item.text||""),duration:8000});}
+      for(const item of data.messages){const id=Number(item.id);if(id<=cursor)continue;cursor=id;window.showSavyaMessage({from:"STARK",text:String(item.text||""),duration:8000});}
       sessionStorage.setItem(cursorKey,String(cursor));
     }catch(error){console.warn("SAVYA Telegram notification check failed:",error);}
     finally{busy=false;}
